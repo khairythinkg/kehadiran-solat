@@ -1,1492 +1,854 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistem Kehadiran Solat 5 Waktu Pelajar (NFC Kiosk)</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Font: Inter & JetBrains Mono -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        body {
-            background: radial-gradient(circle at top center, #064e3b 0%, #020617 55%, #020617 100%);
-            color: #f8fafc;
-            overflow-x: hidden;
-        }
-        .kiosk-shell {
-            max-width: 960px;
-            min-height: 100vh;
-        }
-        .glass-card {
-            background: rgba(15, 23, 42, 0.72);
-            backdrop-filter: blur(14px);
-            border: 1px solid rgba(52, 211, 153, 0.18);
-            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
-        }
-        .countdown-glow {
-            background: linear-gradient(145deg, rgba(6, 78, 59, 0.85), rgba(15, 23, 42, 0.92));
-            border: 1px solid rgba(52, 211, 153, 0.45);
-            box-shadow: 0 0 35px rgba(16, 185, 129, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-        }
-        @keyframes slideInFeed {
-            0% { transform: translateY(-18px) scale(0.97); opacity: 0; }
-            100% { transform: translateY(0) scale(1); opacity: 1; }
-        }
-        .feed-pop {
-            animation: slideInFeed 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        @keyframes toastDrop {
-            0% { transform: translate(-50%, -28px) scale(0.95); opacity: 0; }
-            100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
-        }
-        .toast-active {
-            animation: toastDrop 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        ::-webkit-scrollbar { width: 5px; height: 5px; }
-        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
-        ::-webkit-scrollbar-thumb { background: rgba(52, 211, 153, 0.35); border-radius: 999px; }
-        ::-webkit-scrollbar-thumb:hover { background: rgba(52, 211, 153, 0.6); }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sistem Kehadiran Solat 5 Waktu (NFC) - Surau Kiosk</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(135deg, #0b192c 0%, #102a43 50%, #0f172a 100%);
+      color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .prayer-pill-active {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-color: #7dd3fc !important;
+      box-shadow: 0 0 18px rgba(14, 165, 233, 0.55);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.25s ease-out forwards; }
+  </style>
 </head>
-<body class="font-sans antialiased selection:bg-emerald-500/30">
+<body class="p-3 md:p-4 flex flex-col gap-3">
 
-    <!-- TOAST / BANNER NOTIFIKASI IMBASAN -->
-    <div id="scan-toast" class="fixed top-6 left-1/2 -translate-x-1/2 z-50 hidden w-[92%] max-w-xl rounded-2xl p-4 shadow-2xl border-2">
-        <div class="flex items-center gap-4">
-            <div id="toast-icon-wrap" class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0">
-                <i id="toast-icon" data-lucide="check-circle-2" class="w-8 h-8"></i>
-            </div>
-            <div class="flex-1 min-w-0">
-                <p id="toast-badge" class="text-xs font-extrabold uppercase tracking-wider mb-0.5"></p>
-                <h4 id="toast-title" class="text-lg sm:text-xl font-black text-white leading-tight truncate"></h4>
-                <p id="toast-subtitle" class="text-sm font-medium mt-0.5"></p>
-            </div>
+  <!-- HEADER & JAM DIGITAL -->
+  <header class="glass-card rounded-2xl p-3 md:p-4 flex flex-col gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/50 flex items-center justify-center text-sky-300 text-xl font-bold">
+          ☪
         </div>
+        <div>
+          <h1 class="text-sm md:text-lg font-extrabold tracking-wide text-white uppercase">
+            Maahad Tahfiz Ihya' Al-Ahmadi
+          </h1>
+          <div class="flex items-center gap-2 text-[11px] md:text-xs text-sky-200/80">
+            <span>Sistem Kehadiran Solat 5 Waktu (NFC)</span>
+            <span>•</span>
+            <span id="sync-status-badge" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 font-semibold">
+              Menyambung...
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="text-right ml-auto">
+        <div id="live-clock" class="text-2xl md:text-3xl font-mono font-black tracking-wider text-sky-300 leading-none">
+          00:00:00
+        </div>
+        <div id="live-date" class="text-[11px] md:text-xs text-slate-300 mt-1">
+          Memuatkan tarikh...
+        </div>
+      </div>
     </div>
 
-    <!-- KERANGKA UTAMA KIOSK (9:16 PORTRAIT) -->
-    <div class="kiosk-shell mx-auto px-4 sm:px-6 py-4 flex flex-col gap-4">
+    <!-- BAR 5 WAKTU SOLAT -->
+    <div id="prayer-bar" class="grid grid-cols-5 gap-1.5 md:gap-2"></div>
+  </header>
 
-        <!-- 1) HEADER ATAS: NAMA SEKOLAH, JAM DIGITAL BESAR & BAR 5 WAKTU SOLAT -->
-        <header class="glass-card rounded-3xl p-4 sm:p-5">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div class="flex items-center gap-3.5">
-                    <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center shrink-0 shadow-inner">
-                        <i data-lucide="moon-star" class="w-8 h-8 text-amber-400"></i>
-                    </div>
-                    <div>
-                        <h1 id="display-school-name" class="text-base sm:text-xl font-black tracking-wide text-white uppercase leading-tight">
-                            SEKOLAH MENENGAH / SURAU KIOSK
-                        </h1>
-                        <div class="flex flex-wrap items-center gap-2 mt-1">
-                            <p class="text-xs sm:text-sm text-emerald-300 font-medium flex items-center gap-1.5">
-                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                                Sistem Kehadiran Solat 5 Waktu Pelajar (NFC)
-                            </p>
-                            <span id="sheets-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-800/90 text-slate-300 border border-slate-600/70">
-                                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                                Lokal
-                            </span>
-                        </div>
-                    </div>
-                </div>
+  <!-- KANDUNGAN UTAMA (SESUAI UNTUK PORTRAIT & LANDSCAPE) -->
+  <main class="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1">
 
-                <!-- Jam Digital Besar & Tarikh -->
-                <div class="text-left sm:text-right shrink-0">
-                    <div id="live-clock" class="font-mono text-3xl sm:text-4xl font-black tracking-tight text-white tabular-nums">00:00:00</div>
-                    <div id="live-date" class="text-xs sm:text-sm font-medium text-emerald-200/80 mt-0.5">-</div>
-                </div>
-            </div>
+    <!-- LAJUR KIRI: COUNTDOWN, KPI & LEADERBOARD -->
+    <div class="lg:col-span-5 flex flex-col gap-3">
 
-            <!-- Bar 5 Waktu Solat -->
-            <div id="prayer-bar" class="grid grid-cols-5 gap-2 mt-4">
-                <!-- Dijana oleh JS -->
-            </div>
-        </header>
+      <!-- KAD STATUS & COUNTDOWN IMBASAN -->
+      <section class="glass-card rounded-2xl p-4 flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <div>
+            <p id="scan-window-label" class="text-[11px] uppercase tracking-wider font-bold text-amber-300">
+              STATUS IMBASAN
+            </p>
+            <h2 id="active-prayer-name" class="text-xl md:text-2xl font-black text-white">-</h2>
+          </div>
+          <button onclick="startWebNFC()" title="Aktifkan NFC Telefon (Android Chrome)"
+            class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 text-xs font-bold transition">
+            📶 NFC
+          </button>
+        </div>
 
-        <!-- 2) KANDUNGAN UTAMA: 2 LAJUR (PORTRAIT KIOSK) -->
-        <main class="grid grid-cols-1 md:grid-cols-12 gap-4 flex-1">
-            <!-- LAJUR KIRI: COUNTDOWN & LEADERBOARD -->
-            <section class="md:col-span-5 flex flex-col gap-4">
-                <!-- (a) Kad Countdown & KPI Kehadiran -->
-                <div class="countdown-glow rounded-3xl p-5 flex flex-col justify-between gap-4">
-                    <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <p id="countdown-status-label" class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
-                                Tempoh Imbasan Dibuka
-                            </p>
-                            <h2 id="countdown-active-prayer" class="text-2xl sm:text-3xl font-black text-white mt-0.5">
-                                Isyak
-                            </h2>
-                        </div>
-                        <span class="px-2.5 py-1 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-mono text-xs font-bold">
-                            NFC
-                        </span>
-                    </div>
+        <div id="countdown-timer" class="text-3xl md:text-4xl font-mono font-black tracking-widest text-emerald-300 my-1">
+          --:--:--
+        </div>
+        <p id="scan-window-hint" class="text-xs text-slate-300">
+          Sila imbas kad NFC pelajar di pembaca USB atau telefon.
+        </p>
 
-                    <div>
-                        <div id="countdown-timer" class="font-mono text-4xl sm:text-5xl font-black tracking-tight text-amber-300 tabular-nums leading-none">
-                            00:00:00
-                        </div>
-                        <p id="countdown-desc" class="text-xs text-slate-300 mt-2">
-                            Sila imbas kad NFC pelajar di sisi kiri atau kanan TV
-                        </p>
-                    </div>
+        <div class="mt-2 pt-2 border-t border-slate-700/70 flex items-center justify-between text-xs">
+          <span class="text-slate-300 font-semibold">Kehadiran Waktu Ini</span>
+          <span id="kpi-prayer-count" class="font-bold text-sky-300">0 / 0 (0%)</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+          <div id="kpi-progress-bar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </section>
 
-                    <!-- KPI Kehadiran Waktu Semasa -->
-                    <div class="pt-3 border-t border-emerald-500/20">
-                        <div class="flex items-center justify-between text-xs font-bold mb-1.5">
-                            <span class="text-slate-300">Kehadiran Waktu Ini</span>
-                            <span class="font-mono text-emerald-300">
-                                <span id="kpi-present">0</span> / <span id="kpi-total">0</span>
-                                (<span id="kpi-percent">0%</span>)
-                            </span>
-                        </div>
-                        <div class="w-full h-2.5 rounded-full bg-slate-900/90 overflow-hidden border border-slate-700/70">
-                            <div id="kpi-bar" class="h-full bg-gradient-to-r from-emerald-500 to-amber-400 rounded-full transition-all duration-500" style="width: 0%;"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- (b) Kad Leaderboard Pelajar Terbaik -->
-                <div class="glass-card rounded-3xl p-5 flex-1 flex flex-col min-h-[280px]">
-                    <div class="flex items-center justify-between mb-3">
-                        <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
-                            <i data-lucide="trophy" class="w-5 h-5 text-amber-400"></i>
-                            Leaderboard Pelajar Terbaik
-                        </h2>
-                        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
-                            TOP MATA
-                        </span>
-                    </div>
-                    <div id="leaderboard-list" class="space-y-2.5 flex-1 overflow-y-auto pr-1 max-h-[380px]">
-                        <!-- Dijana oleh JS -->
-                    </div>
-                </div>
-            </section>
-
-            <!-- LAJUR KANAN: LAST PRESENCE / KEHADIRAN TERKINI -->
-            <section class="md:col-span-7 glass-card rounded-3xl p-5 flex flex-col min-h-[420px]">
-                <div class="flex items-center justify-between mb-3 pb-3 border-b border-slate-700/70">
-                    <div>
-                        <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                            Last Presence / Kehadiran Terkini
-                        </h2>
-                        <p class="text-xs text-slate-400 mt-0.5">Paparan langsung imbasan kad NFC pelajar</p>
-                    </div>
-                    <span id="feed-count-badge" class="text-xs font-mono font-bold px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                        0 Rekod
-                    </span>
-                </div>
-
-                <div id="live-feed-list" class="space-y-2.5 flex-1 overflow-y-auto pr-1 max-h-[680px]">
-                    <!-- Dijana oleh JS -->
-                </div>
-            </section>
-        </main>
-
-        <!-- 3) BAR STATUS BAWAH: INDIKATOR 2 READER USB NFC & BUNYI -->
-        <footer class="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex items-center gap-3">
-                <div id="nfc-status-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 font-bold">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
-                    2 Reader USB Sedia / Aktif
-                </div>
-                <span class="hidden sm:inline text-slate-400">
-                    Imbas kad NFC pada sisi kiri atau kanan TV
-                </span>
-            </div>
-
-            <div class="flex items-center gap-2">
-                <button onclick="startWebNFC()" id="web-nfc-btn"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/40 text-emerald-200 font-semibold transition cursor-pointer">
-                    <i data-lucide="smartphone-nfc" class="w-3.5 h-3.5 text-emerald-300"></i>
-                    <span id="web-nfc-text">Web NFC (Android)</span>
-                </button>
-                <button onclick="toggleSound()" id="sound-btn"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-slate-200 font-semibold transition cursor-pointer">
-                    <i id="sound-icon" data-lucide="volume-2" class="w-3.5 h-3.5 text-amber-400"></i>
-                    <span id="sound-text">Bunyi: Aktif</span>
-                </button>
-                <span class="text-slate-500 hidden sm:inline font-mono">v2.6 Kiosk</span>
-            </div>
-        </footer>
+      <!-- LEADERBOARD PELAJAR -->
+      <section class="glass-card rounded-2xl p-4 flex flex-col flex-1 min-h-[260px]">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm md:text-base font-extrabold text-white flex items-center gap-2">
+            🏆 Leaderboard Pelajar Terbaik
+          </h3>
+          <span id="total-students-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40 font-bold">
+            0 Pelajar
+          </span>
+        </div>
+        <div id="leaderboard-list" class="flex flex-col gap-2 overflow-y-auto no-scrollbar max-h-[360px]"></div>
+      </section>
     </div>
 
-    <!-- 5) BUTANG TERAPUNG ADMIN / TETAPAN -->
-    <button onclick="openAdminModal()" title="Admin & Tetapan"
-        class="fixed bottom-5 right-5 z-40 flex items-center gap-2 px-4 py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-2xl border border-emerald-300/40 transition transform hover:scale-105 cursor-pointer">
-        <i data-lucide="settings" class="w-5 h-5"></i>
-        <span class="hidden sm:inline">Admin / Tetapan</span>
+    <!-- LAJUR KANAN: LAST PRESENCE / IMBASAN TERKINI -->
+    <div class="lg:col-span-7 flex flex-col gap-3">
+      <section class="glass-card rounded-2xl p-4 flex flex-col flex-1 min-h-[320px]">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm md:text-base font-extrabold text-white flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              Last Presence / Kehadiran Terkini
+            </h3>
+            <p class="text-[11px] text-slate-300">Paparan langsung imbasan kad NFC pelajar</p>
+          </div>
+          <span id="today-records-badge" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 border border-slate-600 text-sky-200 font-bold">
+            0 Rekod
+          </span>
+        </div>
+
+        <div id="live-feed-container" class="flex flex-col gap-2 overflow-y-auto no-scrollbar flex-1 max-h-[540px]"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- BAR BAWAH: BUTANG ADMIN -->
+  <footer class="flex items-center justify-between px-1">
+    <div class="flex items-center gap-2">
+      <button onclick="toggleSound()" id="btn-sound"
+        class="px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-600 text-xs font-semibold text-slate-200">
+        🔊 Bunyi: ON
+      </button>
+      <button onclick="syncFromGoogleSheets(true)"
+        class="px-3 py-1.5 rounded-xl bg-slate-800/80 border border-sky-500/50 text-xs font-semibold text-sky-200">
+        🔄 Segerak
+      </button>
+    </div>
+    <button onclick="openAdminModal()"
+      class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-lg border border-sky-400/50 transition">
+      ⚙️ Admin / Tetapan
     </button>
+  </footer>
 
-    <!-- MODAL KATA LALUAN ADMIN -->
-    <div id="admin-pass-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
-        <div class="bg-slate-900 border border-emerald-500/35 rounded-3xl w-full max-w-sm p-6 shadow-2xl">
-            <div class="flex items-center gap-3 mb-4">
-                <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
-                    <i data-lucide="lock" class="w-5 h-5"></i>
-                </div>
-                <div>
-                    <h3 class="text-base font-extrabold text-white">Akses Admin / Tetapan</h3>
-                    <p class="text-xs text-slate-400">Masukkan kata laluan untuk meneruskan</p>
-                </div>
-            </div>
-            <form onsubmit="verifyAdminPassword(event)" class="space-y-3">
-                <input type="password" id="admin-pass-input" required placeholder="Masukkan kata laluan..." autocomplete="off"
-                    class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono text-sm tracking-widest focus:outline-none focus:border-emerald-500">
-                <p id="admin-pass-error" class="hidden text-xs font-bold text-rose-400">Kata laluan salah. Sila cuba lagi.</p>
-                <div class="flex gap-2 pt-1">
-                    <button type="button" onclick="closeAdminPassModal()"
-                        class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm cursor-pointer transition">
-                        Batal
-                    </button>
-                    <button type="submit"
-                        class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer transition">
-                        Masuk
-                    </button>
-                </div>
-            </form>
-        </div>
+  <!-- NOTIFIKASI TOAST IMBASAN -->
+  <div id="scan-toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden min-w-[290px] max-w-[92vw] rounded-2xl p-4 shadow-2xl border animate-pop">
+    <div id="toast-title" class="text-sm font-black uppercase tracking-wide"></div>
+    <div id="toast-msg" class="text-xs mt-1 opacity-95"></div>
+  </div>
+
+  <!-- MODAL KATA LALUAN ADMIN -->
+  <div id="pwd-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass-card rounded-2xl p-5 w-full max-w-xs flex flex-col gap-3">
+      <h3 class="text-base font-extrabold text-white">🔐 Log Masuk Admin</h3>
+      <p class="text-xs text-slate-300">Masukkan kata laluan untuk membuka tetapan kiosk (lalai: 1234).</p>
+      <input id="admin-pwd-input" type="password" inputmode="numeric" placeholder="Kata laluan"
+        class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-white text-sm focus:outline-none focus:border-sky-400" />
+      <p id="pwd-error" class="text-xs text-rose-400 hidden">Kata laluan salah!</p>
+      <div class="flex justify-end gap-2 mt-1">
+        <button onclick="closePwdModal()" class="px-3 py-1.5 rounded-lg bg-slate-700 text-xs font-semibold">Batal</button>
+        <button onclick="verifyAdminPassword()" class="px-4 py-1.5 rounded-lg bg-sky-600 text-xs font-bold text-white">Masuk</button>
+      </div>
     </div>
+  </div>
 
-    <!-- MODAL ADMIN / TETAPAN -->
-    <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-3 sm:p-6">
-        <div class="bg-slate-900 border border-emerald-500/30 rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-            <!-- Header Modal -->
-            <div class="flex items-center justify-between px-6 py-4 bg-slate-950/70 border-b border-slate-800">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
-                        <i data-lucide="shield-check" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <h3 class="text-lg font-extrabold text-white">Panel Admin & Tetapan Kiosk</h3>
-                        <p class="text-xs text-slate-400">Simulasi, Pengurusan Pelajar NFC, Waktu Solat & Eksport CSV</p>
-                    </div>
-                </div>
-                <button onclick="closeAdminModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer transition">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
+  <!-- MODAL ADMIN / TETAPAN -->
+  <div id="admin-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center p-3">
+    <div class="glass-card rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-slate-700 flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">⚙️ Panel Admin & Tetapan</h3>
+        <button onclick="closeAdminModal()" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
 
-            <!-- Navigasi Tab Modal -->
-            <div class="flex flex-wrap gap-1.5 px-6 py-3 bg-slate-900 border-b border-slate-800">
-                <button onclick="switchAdminTab('sheets')" id="atab-btn-sheets" class="atab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer bg-emerald-600 text-white">
-                    Google Sheets
-                </button>
-                <button onclick="switchAdminTab('register')" id="atab-btn-register" class="atab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:bg-slate-800">
-                    Daftar Pelajar
-                </button>
-                <button onclick="switchAdminTab('students')" id="atab-btn-students" class="atab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:bg-slate-800">
-                    Senarai Pelajar
-                </button>
-                <button onclick="switchAdminTab('sim')" id="atab-btn-sim" class="atab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:bg-slate-800">
-                    Simulasi Pantas
-                </button>
-                <button onclick="switchAdminTab('settings')" id="atab-btn-settings" class="atab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:bg-slate-800">
-                    Tetapan Waktu
-                </button>
-                <button onclick="switchAdminTab('reports')" id="atab-btn-reports" class="atab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:bg-slate-800">
-                    Laporan CSV
-                </button>
-            </div>
+      <!-- TAB NAVIGASI -->
+      <div class="flex border-b border-slate-700 text-xs font-bold">
+        <button onclick="switchAdminTab('sheets')" id="tab-btn-sheets" class="flex-1 py-2.5 bg-sky-600/30 text-sky-300 border-b-2 border-sky-400">Google Sheets</button>
+        <button onclick="switchAdminTab('times')" id="tab-btn-times" class="flex-1 py-2.5 text-slate-400">Waktu Solat</button>
+        <button onclick="switchAdminTab('sim')" id="tab-btn-sim" class="flex-1 py-2.5 text-slate-400">Simulasi</button>
+      </div>
 
-            <!-- Kandungan Tab Modal -->
-            <div class="p-6 overflow-y-auto flex-1 space-y-5">
-
-                <!-- TAB: GOOGLE SHEETS -->
-                <div id="atab-sheets" class="space-y-4">
-                    <div class="bg-slate-950/60 border border-emerald-500/30 rounded-2xl p-5 space-y-4">
-                        <div class="flex items-start justify-between gap-3">
-                            <div>
-                                <h4 class="text-sm font-extrabold text-emerald-300 uppercase tracking-wider flex items-center gap-2">
-                                    <i data-lucide="sheet" class="w-4 h-4"></i>
-                                    Integrasi Google Apps Script & Google Sheets
-                                </h4>
-                                <p class="text-xs text-slate-400 mt-1">
-                                    Tampal URL Web App Google Apps Script anda (berakhir dengan <code class="text-emerald-300">/exec</code>). Data pelajar dan imbasan akan disegerakkan secara automatik.
-                                </p>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-bold text-slate-300 mb-1.5">URL Web App Google Apps Script (/exec)</label>
-                            <input type="url" id="gs-url-input" placeholder="https://script.google.com/macros/s/XXXXXXXX/exec"
-                                class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs sm:text-sm focus:outline-none focus:border-emerald-500">
-                        </div>
-
-                        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-                            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                                <input type="checkbox" id="gs-autosync-toggle" onchange="saveSheetsConfig()" class="w-4 h-4 rounded accent-emerald-500">
-                                <span class="text-xs sm:text-sm font-bold text-slate-200">Mod Auto-Sync (segerak setiap 60 saat)</span>
-                            </label>
-
-                            <div class="flex flex-wrap gap-2">
-                                <button type="button" onclick="saveSheetsConfig(true)"
-                                    class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-xs sm:text-sm cursor-pointer transition">
-                                    Simpan URL
-                                </button>
-                                <button type="button" onclick="syncFromGoogleSheets(true)" id="gs-sync-btn"
-                                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm cursor-pointer transition">
-                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                                    Uji & Segerak Sekarang
-                                </button>
-                            </div>
-                        </div>
-
-                        <div id="gs-sync-log" class="text-xs font-mono text-slate-400 bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-2.5">
-                            Status: Belum disambungkan ke Google Sheets. Aplikasi berjalan dalam mod Lokal (localStorage).
-                        </div>
-                    </div>
-                </div>
-
-                <!-- TAB A: SIMULASI PANTAS -->
-                <div id="atab-sim" class="hidden space-y-4">
-                    <form onsubmit="handleManualAdminScan(event)" class="bg-slate-950/60 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row gap-2">
-                        <input type="text" id="admin-manual-uid" placeholder="Taip / Imbas UID kad untuk ujian pantas..."
-                            class="flex-1 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-sm focus:outline-none focus:border-emerald-500">
-                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer transition">
-                            Uji Imbasan
-                        </button>
-                    </form>
-                    <div id="sim-student-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-80 overflow-y-auto pr-1">
-                        <!-- Dijana oleh JS -->
-                    </div>
-                </div>
-
-                <!-- TAB B: DAFTAR PELAJAR -->
-                <div id="atab-register" class="hidden space-y-5">
-                    <form id="student-form" onsubmit="saveStudent(event)" class="bg-slate-950/60 border border-slate-800 rounded-2xl p-5 space-y-4">
-                        <input type="hidden" id="edit-student-id">
-                        <div class="text-sm font-bold text-emerald-300" id="student-form-heading">Daftar Pelajar Baharu & Kad NFC</div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <div class="sm:col-span-3">
-                                <label class="block text-xs font-bold text-slate-400 mb-1">UID Kad NFC</label>
-                                <input type="text" id="stu-uid" required placeholder="Contoh: 0001234580 (atau imbas terus)"
-                                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-sm focus:outline-none focus:border-emerald-500">
-                            </div>
-                            <div class="sm:col-span-2">
-                                <label class="block text-xs font-bold text-slate-400 mb-1">Nama Penuh Pelajar</label>
-                                <input type="text" id="stu-name" required placeholder="Nama Penuh Pelajar"
-                                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-400 mb-1">Kelas</label>
-                                <input type="text" id="stu-class" required placeholder="cth: 5 Sains"
-                                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500">
-                            </div>
-                        </div>
-                        <div class="flex flex-wrap gap-2 pt-1">
-                            <button type="submit" id="save-student-btn" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer transition">
-                                Simpan Pelajar
-                            </button>
-                            <button type="button" id="cancel-edit-btn" onclick="resetStudentForm()" class="hidden px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm cursor-pointer">
-                                Batal Edit
-                            </button>
-                        </div>
-                        <p class="text-[11px] text-slate-400">
-                            Jika URL Google Apps Script aktif, data pelajar akan turut dihantar (<code class="text-emerald-300">action: "daftar"</code>) ke helaian Google Sheets.
-                        </p>
-                    </form>
-                </div>
-
-                <!-- TAB B2: SENARAI PELAJAR BERDAFTAR -->
-                <div id="atab-students" class="hidden space-y-4">
-                    <div class="overflow-x-auto border border-slate-800 rounded-2xl">
-                        <table class="w-full text-left text-sm">
-                            <thead class="bg-slate-950 text-slate-400 text-xs uppercase">
-                                <tr>
-                                    <th class="py-3 px-4">Nama Pelajar</th>
-                                    <th class="py-3 px-4">Kelas</th>
-                                    <th class="py-3 px-4">UID Kad</th>
-                                    <th class="py-3 px-4">Mata</th>
-                                    <th class="py-3 px-4 text-right">Tindakan</th>
-                                </tr>
-                            </thead>
-                            <tbody id="admin-students-tbody" class="divide-y divide-slate-800">
-                                <!-- Dijana oleh JS -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- TAB C: TETAPAN WAKTU SOLAT & NAMA SEKOLAH -->
-                <div id="atab-settings" class="hidden space-y-4">
-                    <form onsubmit="saveSettings(event)" class="space-y-4">
-                        <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-4">
-                            <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">
-                                Nama Sekolah / Surau (Paparan Header)
-                            </label>
-                            <input type="text" id="setting-school-name" required
-                                class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-emerald-500">
-                        </div>
-
-                        <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-4">
-                            <div class="flex items-center justify-between mb-3">
-                                <span class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Jadual 5 Waktu Solat (Format 24 Jam)</span>
-                                <span class="text-[11px] text-slate-400">Buka 10 minit awal • Tutup 1 jam (Zohor Isnin & Selasa: 2 jam)</span>
-                            </div>
-                            <div id="prayer-settings-inputs" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                                <!-- Dijana oleh JS -->
-                            </div>
-                        </div>
-
-                        <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-4">
-                            <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">
-                                Kata Laluan Admin / Tetapan (PIN)
-                            </label>
-                            <input type="password" id="setting-admin-pass" placeholder="Kosongkan jika tidak mahu tukar (lalai: 1234)"
-                                class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-sm focus:outline-none focus:border-emerald-500">
-                            <p class="text-[11px] text-slate-400 mt-1">Kata laluan lalai sistem ialah <code class="text-emerald-300">1234</code>.</p>
-                        </div>
-
-                        <div class="flex justify-end">
-                            <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer transition">
-                                Simpan Semua Tetapan
-                            </button>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- TAB D: LAPORAN & EKSPORT CSV -->
-                <div id="atab-reports" class="hidden space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <input type="date" id="report-date-filter" onchange="renderReportsTable()"
-                                class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500">
-                            <select id="report-prayer-filter" onchange="renderReportsTable()"
-                                class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-emerald-500">
-                                <option value="ALL">Semua Waktu Solat</option>
-                                <option value="Subuh">Subuh</option>
-                                <option value="Zohor">Zohor</option>
-                                <option value="Asar">Asar</option>
-                                <option value="Maghrib">Maghrib</option>
-                                <option value="Isyak">Isyak</option>
-                            </select>
-                        </div>
-                        <div class="flex gap-2">
-                            <button onclick="exportCSV()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm cursor-pointer transition">
-                                <i data-lucide="download" class="w-4 h-4"></i>
-                                Eksport CSV
-                            </button>
-                            <button onclick="clearTodayRecords()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 font-bold text-xs sm:text-sm cursor-pointer transition">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                Padam Hari Ini
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="overflow-x-auto border border-slate-800 rounded-2xl max-h-80">
-                        <table class="w-full text-left text-sm">
-                            <thead class="bg-slate-950 text-slate-400 text-xs uppercase sticky top-0">
-                                <tr>
-                                    <th class="py-2.5 px-4">Tarikh</th>
-                                    <th class="py-2.5 px-4">Waktu</th>
-                                    <th class="py-2.5 px-4">Masa</th>
-                                    <th class="py-2.5 px-4">Nama Pelajar</th>
-                                    <th class="py-2.5 px-4">Kelas</th>
-                                    <th class="py-2.5 px-4 text-right">Mata</th>
-                                </tr>
-                            </thead>
-                            <tbody id="admin-reports-tbody" class="divide-y divide-slate-800">
-                                <!-- Dijana oleh JS -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-            </div>
+      <div class="p-4 overflow-y-auto flex-1 flex flex-col gap-3 text-xs">
+        <!-- TAB GOOGLE SHEETS -->
+        <div id="admin-tab-sheets" class="flex flex-col gap-3">
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">URL Google Apps Script (/exec)</label>
+            <input id="input-sheets-url" type="url"
+              class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-white text-xs" />
+          </div>
+          <label class="flex items-center gap-2 text-slate-200 cursor-pointer">
+            <input id="input-autosync" type="checkbox" class="accent-sky-500 w-4 h-4" />
+            Aktifkan Auto-Sync semasa aplikasi dibuka
+          </label>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="saveSheetsSettings()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-white">
+              💾 Simpan Tetapan
+            </button>
+            <button onclick="syncFromGoogleSheets(true)" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 font-bold text-white">
+              🔄 Uji & Segerak Sekarang
+            </button>
+          </div>
         </div>
+
+        <!-- TAB WAKTU SOLAT & KATA LALUAN -->
+        <div id="admin-tab-times" class="hidden flex-col gap-3">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="prayer-time-inputs"></div>
+          <div class="p-2.5 rounded-xl bg-slate-800/70 border border-slate-600 text-[11px] text-slate-300 leading-relaxed">
+            <strong>Peraturan Tempoh Imbasan:</strong><br/>
+            • Dibuka <strong>10 minit sebelum</strong> waktu solat.<br/>
+            • Ditutup <strong>1 jam selepas</strong> waktu solat.<br/>
+            • Pengecualian: <strong>Zohor (Isnin & Selasa)</strong> ditutup selepas <strong>2 jam</strong>.
+          </div>
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">Tukar Kata Laluan Admin</label>
+            <input id="input-new-pwd" type="text" placeholder="Biarkan kosong jika tidak tukar"
+              class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-white text-xs" />
+          </div>
+          <button onclick="saveTimeSettings()" class="px-4 py-2 rounded-xl bg-emerald-600 font-bold text-white self-start">
+            💾 Simpan Waktu & Kata Laluan
+          </button>
+        </div>
+
+        <!-- TAB SIMULASI -->
+        <div id="admin-tab-sim" class="hidden flex-col gap-2">
+          <p class="text-slate-300">Klik nama pelajar di bawah untuk menguji imbasan kad NFC secara manual:</p>
+          <div id="sim-student-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[300px] overflow-y-auto"></div>
+        </div>
+      </div>
     </div>
+  </div>
 
-    <script>
-        // ============================================================
-        // 1. DATA & KONFIGURASI LALAI
-        // ============================================================
-        const STORAGE_KEYS = {
-            SETTINGS: 'kiosk_solat_settings_v2',
-            STUDENTS: 'kiosk_solat_students_v2',
-            RECORDS: 'kiosk_solat_records_v2',
-            SOUND: 'kiosk_solat_sound_v2',
-            SHEETS_URL: 'kiosk_solat_sheets_url_v2',
-            AUTO_SYNC: 'kiosk_solat_autosync_v2'
-        };
+  <script>
+    const STORAGE_KEY = 'solat_nfc_kiosk_v3';
+    const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxzFVonKi2vYsN5kVRrBDglbTh0qRt0-bS8bn1AYa5taF-3_XArL88qimlNAjRc-Zv9Ig/exec';
 
-        const DEFAULT_SETTINGS = {
-            schoolName: 'SEKOLAH MENENGAH / SURAU KIOSK',
-            adminPass: '1234',
-            prayers: [
-                { id: 'Subuh',   time: '05:50', icon: 'sunrise' },
-                { id: 'Zohor',   time: '13:15', icon: 'sun' },
-                { id: 'Asar',    time: '16:35', icon: 'cloud-sun' },
-                { id: 'Maghrib', time: '19:15', icon: 'sunset' },
-                { id: 'Isyak',   time: '20:28', icon: 'moon' }
-            ]
-        };
+    const DEFAULT_PRAYERS = [
+      { id: 'Subuh', label: 'Subuh', time: '05:50' },
+      { id: 'Zohor', label: 'Zohor', time: '13:15' },
+      { id: 'Asar', label: 'Asar', time: '16:35' },
+      { id: 'Maghrib', label: 'Maghrib', time: '19:15' },
+      { id: 'Isyak', label: 'Isyak', time: '20:25' }
+    ];
 
-        const DEFAULT_STUDENTS = [
-            { id: 's1',  name: 'AHMAD ADAM BIN RIZAL', className: '2 IBNU KHALDUN', uid: '4288409202', points: 0 },
-            { id: 's2',  name: 'AINUL MARDHIAH BINTI WAN MOHD NADZAR', className: '2 IBNU KHALDUN', uid: '4288377678', points: 0 },
-            { id: 's3',  name: 'ASMAA AMANINA BINTI MUHAMMAD', className: '2 IBNU RUSYD', uid: '4288351373', points: 0 },
-            { id: 's4',  name: 'ASYRAF WAJDI BIN MOHD NOOR BADLILSHAM', className: '2 IBNU KHALDUN', uid: '4288541057', points: 0 },
-            { id: 's5',  name: 'ATHIRAH HANEZ BINTI MOHD HAFITZ', className: '2 IBNU RUSYD', uid: '4288361894', points: 0 },
-            { id: 's6',  name: 'BIBI KHAIRUNNADHIRAH BINTI ABD SALAM ARIF', className: '2 IBNU SINA', uid: '4288419665', points: 0 },
-            { id: 's7',  name: 'DHIYA IZZATUS SAKINAH BINTI HUSSIN', className: '2 IBNU RUSYD', uid: '4289613616', points: 0 },
-            { id: 's8',  name: 'FARZANA SYAURAH BINTI AHMAD FAZLI', className: '2 IBNU RUSYD', uid: '4288401419', points: 0 },
-            { id: 's9',  name: 'MUHAMMAD AFIF SYAHMI BIN BURHANI', className: '2 IBNU KHALDUN', uid: '4288610641', points: 0 },
-            { id: 's10', name: 'MUHAMMAD ARIF LATIF BIN NOR AZALAND', className: '2 IBNU SINA', uid: '4288393488', points: 0 },
-            { id: 's11', name: 'MUHAMMAD DARWISY BIN HADI FAIZAL', className: '2 IBNU SINA', uid: '4288518107', points: 0 },
-            { id: 's12', name: 'MUHAMMAD YASIN BIN MUHAMMAD', className: '2 IBNU KHALDUN', uid: '4288352250', points: 0 },
-            { id: 's13', name: 'NORARIQ AMZAR BIN NORAZRUL', className: '2 IBNU KHALDUN', uid: '4288341418', points: 0 },
-            { id: 's14', name: 'NUHA NAFISAH BINTI MUHAMMAD HAFIS', className: '2 IBNU SINA', uid: '4288490371', points: 0 },
-            { id: 's15', name: 'NUR IMAN BINTI AJNIZAR FARIDZ', className: '2 IBNU SINA', uid: '4288419979', points: 0 },
-            { id: 's16', name: 'NUR ZARA DANIA BINTI MOHD FAIZUL', className: '2 IBNU KHALDUN', uid: '4288622017', points: 0 },
-            { id: 's17', name: 'NURYN ERINA ARISSA BINTI EMIZOLHAMIDI', className: '2 IBNU KHALDUN', uid: '4288359717', points: 0 },
-            { id: 's18', name: 'SITI AESYA BINTI MD. SARIF', className: '2 IBNU RUSYD', uid: '4288566073', points: 0 },
-            { id: 's19', name: 'SYAFRIL ZAQUAN BIN PARDI', className: '2 IBNU RUSYD', uid: '4288395851', points: 0 },
-            { id: 's20', name: "SYIFA' IRSYADINA BINTI MAHYUDIN", className: '2 IBNU KHALDUN', uid: '4288590076', points: 0 },
-            { id: 's21', name: 'AHMAD ZIKRUL HAKIM BIN MUHAMMAD FADZLI', className: '2 IBNU KHALDUN', uid: '4288400550', points: 0 },
-            { id: 's22', name: 'AINUL MARDHIAH BINTI ZAIEZ', className: '2 IBNU SINA', uid: '4288387340', points: 0 },
-            { id: 's23', name: 'AWATIF HASYA KHADIJAH BINTI MAZLAN', className: '2 IBNU KHALDUN', uid: '4288603255', points: 0 },
-            { id: 's24', name: 'DINDA ADELIA BINTI EDYFAIZULLAH', className: '2 IBNU RUSYD', uid: '4288624938', points: 0 },
-            { id: 's25', name: 'HUMAIRA NAJIHAH BINTI SAID NASIR', className: '2 IBNU KHALDUN', uid: '4288583125', points: 0 },
-            { id: 's26', name: 'IMAN EL MIRZA BIN ALI MAZRUL', className: '2 IBNU SINA', uid: '4288590049', points: 0 },
-            { id: 's27', name: 'INARAH AISYAH BINTI MOHD FUAD', className: '2 IBNU RUSYD', uid: '4288336658', points: 0 },
-            { id: 's28', name: 'MEGAT MUHAMMAD ADAM NOURI BIN AHMAD RIDZUAN', className: '2 IBNU RUSYD', uid: '860693075', points: 0 },
-            { id: 's29', name: 'MOHAMAD ASYRAF DANISH BIN MOHAMAD AFFENDI', className: '2 IBNU RUSYD', uid: '971837011', points: 0 },
-            { id: 's30', name: 'MUHAMMAD HAREZ ZIQRI BIN ABDUL HAKIM', className: '2 IBNU SINA', uid: '971054563', points: 0 },
-            { id: 's31', name: 'MUHAMMAD IKRAM SOLIHIN BIN MUHD HAFIZ', className: '2 IBNU RUSYD', uid: '4288476763', points: 0 },
-            { id: 's32', name: 'MUHAMMAD NUR SHOFA BIN MOHAMMAD NAZIM', className: '2 IBNU RUSYD', uid: '4288499047', points: 0 },
-            { id: 's33', name: 'MUHAMMAD ZHAFIR BIN MOHD SHALIZAMAN', className: '2 IBNU SINA', uid: '4288565415', points: 0 },
-            { id: 's34', name: 'NUR ALYA ADRIANA BINTI AHMAD ZAIDI', className: '2 IBNU KHALDUN', uid: '4288373115', points: 0 },
-            { id: 's35', name: 'NUR NADRAH SYUHADA BINTI ABDULLAH', className: '2 IBNU KHALDUN', uid: '4288402562', points: 0 },
-            { id: 's36', name: "NUR SOFEA HUMAIRA' BINTI HAIRUZAMIL", className: '2 IBNU SINA', uid: '4288597331', points: 0 },
-            { id: 's37', name: 'NURFATIMAH AZZAHRAH BINTI SAHARUDDIN', className: '2 IBNU RUSYD', uid: '4289283145', points: 0 },
-            { id: 's38', name: 'RAJA AISYAH ALYA BINTI RAJA SHAH RIZAL', className: '2 IBNU RUSYD', uid: '4288481494', points: 0 },
-            { id: 's39', name: "SITI NUR SA'ADAH BINTI SAEDIN", className: '2 IBNU KHALDUN', uid: '4288399110', points: 0 },
-            { id: 's40', name: 'AMNAN BIN AZMAN', className: '2 IBNU SINA', uid: '4288613377', points: 0 },
-            { id: 's41', name: 'DHIA QHAIREEN SYAHIDAH BINTI MUHAMMAD FAIZ', className: '2 IBNU SINA', uid: '4288354065', points: 0 },
-            { id: 's42', name: 'FATIMAH AZ ZAHRA BINTI AHMAD HAMDI', className: '2 IBNU SINA', uid: '4288423229', points: 0 },
-            { id: 's43', name: 'MOHAMAD ANNAS ASYRAF BIN MOHD NOOR', className: '2 IBNU KHALDUN', uid: '4288546809', points: 0 },
-            { id: 's44', name: 'MUHAMMAD FAREEQ AL FATIH BIN MOHD FAREZ', className: '2 IBNU KHALDUN', uid: '4288590032', points: 0 },
-            { id: 's45', name: 'MUHAMMAD HAZIQ KHALIL BIN ABDUL RASHID', className: '2 IBNU RUSYD', uid: '4288551297', points: 0 },
-            { id: 's46', name: 'MUHAMMAD IMAN AKIF BIN YUSRIN', className: '2 IBNU KHALDUN', uid: '4288712934', points: 0 },
-            { id: 's47', name: 'MUHAMMAD ZAKIR BIN HAIRUNIZAM', className: '2 IBNU KHALDUN', uid: '4288532304', points: 0 },
-            { id: 's48', name: 'NATASYA EMYLIA BINTI MD RAZID', className: '2 IBNU RUSYD', uid: '4288436967', points: 0 },
-            { id: 's49', name: 'NUR AMANI BINTI AHMAD SYAHIDAN', className: '2 IBNU RUSYD', uid: '4288545493', points: 0 },
-            { id: 's50', name: 'NUR ZAFIRAH BINTI MUHAMMAD YAZID', className: '2 IBNU KHALDUN', uid: '4288425249', points: 0 },
-            { id: 's51', name: 'NURHANA BINTI MUHAMMAD', className: '2 IBNU RUSYD', uid: '4288422790', points: 0 },
-            { id: 's52', name: 'SARRAH SUMAYYAH BINTI NORAZLAN', className: '2 IBNU SINA', uid: '4289389386', points: 0 },
-            { id: 's53', name: 'SOLEHAH HANANI BINTI MOHD SHAHLAN', className: '2 IBNU SINA', uid: '4288442157', points: 0 },
-            { id: 's54', name: 'SYED MUHAMMAD THAQID BIN SYED MOHD NAHAR', className: '2 IBNU KHALDUN', uid: '4288369065', points: 0 },
-            { id: 's55', name: 'UMAR FAROUQ BIN MOHD ASYRAF EZANI', className: '2 IBNU SINA', uid: '4288334886', points: 0 },
-            { id: 's56', name: 'ADAM ZAFRAN BIN MOHD IQBAL', className: '2 IBNU KHALDUN', uid: '4288368452', points: 0 },
-            { id: 's57', name: "NUR SYIFA' ERYNA BINTI MOHD EIDHAM", className: '2 IBNU SINA', uid: '4288419883', points: 0 },
-            { id: 's58', name: 'NUR MADIHA BINTI NORDIN', className: '2 IBNU SINA', uid: '4289504438', points: 0 },
-            { id: 's59', name: 'AHMAD ZIYAD NAUFAL BIN MOHD. YUSUF', className: '2 IBNU RUSYD', uid: '4288378675', points: 0 },
-            { id: 's60', name: 'MUHAMMAD DARWISY HAFIY BIN NORHISAMMUDIN', className: '2 IBNU SINA', uid: '4289514634', points: 0 },
-            { id: 's61', name: 'MUHAMMAD AATIF FIRASZ BIN AZIZI', className: '2 IBNU SINA', uid: '862900819', points: 0 },
-            { id: 's62', name: 'AUNI AINNUR MARDHIYAH BINTI ZAFRAN WARIDI', className: '2 IBNU KHALDUN', uid: '4288529600', points: 0 },
-            { id: 's63', name: 'ZAHRA QAISARA BINTI ZULKIFLI', className: '2 IBNU SINA', uid: '860538643', points: 0 },
-            { id: 's64', name: 'HANAAN HASANAH BINTI AZIZI', className: '2 IBNU SINA', uid: '952831043', points: 0 },
-            { id: 's65', name: 'KHAULAH IMANI BINTI MOHD RIDZUAN', className: '2 IBNU KHALDUN', uid: '864690035', points: 0 },
-            { id: 's66', name: 'MUHAMMAD ANIQ ASYRAF BIN SHAHRUL AZLAN', className: '2 IBNU SINA', uid: '865666147', points: 0 },
-            { id: 's67', name: 'AMMAR FAWWAZ BIN MOHD ABD NASIR', className: '2 IBNU SINA', uid: '866319363', points: 0 },
-            { id: 's68', name: 'NUR IFFAH DAMIA BT MOHD ZAEMY', className: '2 IBNU SINA', uid: '971804179', points: 0 }
-        ];
+    let state = {
+      students: [],
+      records: [],
+      settings: {
+        sheetsUrl: DEFAULT_SHEETS_URL,
+        autoSync: true,
+        sound: true,
+        adminPassword: '1234',
+        prayers: JSON.parse(JSON.stringify(DEFAULT_PRAYERS))
+      }
+    };
 
-        let settings = {};
-        let students = [];
-        let records = [];
-        let soundEnabled = true;
-        let activePrayerId = 'Isyak';
-        let isScanWindowOpen = false;
-        let nextWindowInfo = null;
-        let toastTimer = null;
-        const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxzFVonKi2vYsN5kVRrBDglbTh0qRt0-bS8bn1AYa5taF-3_XArL88qimlNAjRc-Zv9Ig/exec';
-        let sheetsUrl = DEFAULT_SHEETS_URL;
-        let autoSyncEnabled = true;
-        let autoSyncInterval = null;
-        let isSheetsOnline = false;
+    let usbBuffer = '';
+    let usbLastTime = 0;
 
-        let nfcBuffer = '';
-        let nfcBufferTimer = null;
-        let isProcessingScan = false;
-
-        // ============================================================
-        // 2. INISIALISASI & PENYIMPANAN DATA
-        // ============================================================
-        function getTodayISO() {
-            const d = new Date();
-            const y = d.getFullYear();
-            const m = String(d.getMonth() + 1).padStart(2, '0');
-            const day = String(d.getDate()).padStart(2, '0');
-            return `${y}-${m}-${day}`;
-        }
-
-        function loadAll() {
-            try {
-                const s = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-                settings = s ? { ...DEFAULT_SETTINGS, ...JSON.parse(s) } : JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
-            } catch {
-                settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
-            }
-
-            try {
-                const st = localStorage.getItem(STORAGE_KEYS.STUDENTS);
-                students = st ? JSON.parse(st) : JSON.parse(JSON.stringify(DEFAULT_STUDENTS));
-            } catch {
-                students = JSON.parse(JSON.stringify(DEFAULT_STUDENTS));
-            }
-
-            try {
-                const rc = localStorage.getItem(STORAGE_KEYS.RECORDS);
-                records = rc ? JSON.parse(rc) : [];
-            } catch {
-                records = [];
-            }
-
-            const snd = localStorage.getItem(STORAGE_KEYS.SOUND);
-            soundEnabled = snd === null ? true : snd === 'true';
-
-            const savedUrl = localStorage.getItem(STORAGE_KEYS.SHEETS_URL);
-            sheetsUrl = savedUrl !== null ? savedUrl : DEFAULT_SHEETS_URL;
-
-            const savedAuto = localStorage.getItem(STORAGE_KEYS.AUTO_SYNC);
-            autoSyncEnabled = savedAuto === null ? true : savedAuto === 'true';
-        }
-
-        function saveAll() {
-            localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
-            localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(students));
-            localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(records));
-            localStorage.setItem(STORAGE_KEYS.SOUND, String(soundEnabled));
-            localStorage.setItem(STORAGE_KEYS.SHEETS_URL, sheetsUrl);
-            localStorage.setItem(STORAGE_KEYS.AUTO_SYNC, String(autoSyncEnabled));
-        }
-
-        function init() {
-            loadAll();
-            const schoolEl = document.getElementById('display-school-name');
-            if (schoolEl) schoolEl.textContent = settings.schoolName || DEFAULT_SETTINGS.schoolName;
-
-            const urlInput = document.getElementById('gs-url-input');
-            if (urlInput) urlInput.value = sheetsUrl;
-
-            const autoToggle = document.getElementById('gs-autosync-toggle');
-            if (autoToggle) autoToggle.checked = autoSyncEnabled;
-
-            const reportDate = document.getElementById('report-date-filter');
-            if (reportDate) reportDate.value = getTodayISO();
-
-            updateSoundUI();
-            updateSheetsStatusBadge();
-            renderPrayerBar();
-            tickClockAndCountdown();
-            renderAll();
-            setupUSBKeyboardListener();
-
-            setInterval(tickClockAndCountdown, 1000);
-            if (autoSyncEnabled && sheetsUrl) {
-                syncFromGoogleSheets(false);
-                startAutoSyncLoop();
-            }
-            lucide.createIcons();
-        }
-
-        // ============================================================
-        // 3. JAM, BAR 5 WAKTU SOLAT & COUNTDOWN (10 MINIT AWAL, 1 JAM / 2 JAM)
-        // ============================================================
-        function getCloseOffsetMinutes(prayerId, dayOfWeek) {
-            if (prayerId === 'Zohor' && (dayOfWeek === 1 || dayOfWeek === 2)) {
-                return 120;
-            }
-            return 60;
-        }
-
-        function formatDuration(ms) {
-            const totalSec = Math.max(0, Math.floor(ms / 1000));
-            const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
-            const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
-            const s = String(totalSec % 60).padStart(2, '0');
-            return `${h}:${m}:${s}`;
-        }
-
-        function renderPrayerBar() {
-            const bar = document.getElementById('prayer-bar');
-            if (!bar) return;
-            bar.innerHTML = settings.prayers.map(p => {
-                const isActive = p.id === activePrayerId;
-                return `
-                    <div class="rounded-2xl p-2 sm:p-2.5 text-center border transition ${
-                        isActive
-                            ? 'bg-emerald-500/25 border-emerald-400 text-white shadow-lg shadow-emerald-500/15'
-                            : 'bg-slate-900/60 border-slate-700/60 text-slate-300'
-                    }">
-                        <div class="text-[10px] sm:text-xs font-bold uppercase tracking-wider ${isActive ? 'text-emerald-300' : 'text-slate-400'}">${p.id}</div>
-                        <div class="font-mono text-xs sm:text-sm font-black mt-0.5">${p.time}</div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function tickClockAndCountdown() {
-            const now = new Date();
-            const clockEl = document.getElementById('live-clock');
-            const dateEl = document.getElementById('live-date');
-            if (clockEl) {
-                clockEl.textContent = now.toLocaleTimeString('ms-MY', { hour12: false });
-            }
-            if (dateEl) {
-                dateEl.textContent = now.toLocaleDateString('ms-MY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-            }
-
-            const dayOfWeek = now.getDay();
-            let openPrayer = null;
-            let nextPrayer = null;
-            let minNextDiff = Infinity;
-
-            for (const p of settings.prayers) {
-                const [hh, mm] = p.time.split(':').map(Number);
-                const start = new Date(now);
-                start.setHours(hh, mm, 0, 0);
-
-                const openAt = new Date(start.getTime() - 10 * 60 * 1000);
-                const closeAt = new Date(start.getTime() + getCloseOffsetMinutes(p.id, dayOfWeek) * 60 * 1000);
-
-                if (now >= openAt && now <= closeAt) {
-                    openPrayer = { ...p, openAt, closeAt };
-                    break;
-                }
-
-                let diff = openAt - now;
-                if (diff < 0) diff += 24 * 60 * 60 * 1000;
-                if (diff < minNextDiff) {
-                    minNextDiff = diff;
-                    nextPrayer = { ...p, openAt, closeAt, diff };
-                }
-            }
-
-            const statusLabel = document.getElementById('countdown-status-label');
-            const activeTitle = document.getElementById('countdown-active-prayer');
-            const timerEl = document.getElementById('countdown-timer');
-            const descEl = document.getElementById('countdown-desc');
-
-            const prevPrayerId = activePrayerId;
-
-            if (openPrayer) {
-                isScanWindowOpen = true;
-                nextWindowInfo = null;
-                activePrayerId = openPrayer.id;
-                if (statusLabel) {
-                    statusLabel.textContent = 'Tempoh Imbasan Dibuka (Tutup Dalam)';
-                    statusLabel.className = 'text-[11px] font-extrabold uppercase tracking-wider text-emerald-300';
-                }
-                if (activeTitle) activeTitle.textContent = openPrayer.id;
-                if (timerEl) timerEl.textContent = formatDuration(openPrayer.closeAt - now);
-                if (descEl) {
-                    const extraNote = (openPrayer.id === 'Zohor' && (dayOfWeek === 1 || dayOfWeek === 2))
-                        ? ' • Lanjutan 2 jam (Isnin/Selasa)'
-                        : '';
-                    descEl.textContent = `Sila imbas kad NFC pelajar di sisi kiri atau kanan TV${extraNote}`;
-                }
-            } else if (nextPrayer) {
-                isScanWindowOpen = false;
-                nextWindowInfo = nextPrayer;
-                activePrayerId = nextPrayer.id;
-                if (statusLabel) {
-                    statusLabel.textContent = 'Menunggu Waktu Imbasan Seterusnya';
-                    statusLabel.className = 'text-[11px] font-extrabold uppercase tracking-wider text-amber-300';
-                }
-                if (activeTitle) activeTitle.textContent = nextPrayer.id;
-                if (timerEl) timerEl.textContent = formatDuration(nextPrayer.diff);
-                if (descEl) descEl.textContent = `Imbasan dibuka 10 minit sebelum masuk waktu ${nextPrayer.id} (${nextPrayer.time})`;
-            }
-
-            if (prevPrayerId !== activePrayerId) {
-                renderPrayerBar();
-                renderKPI();
-            }
-        }
-
-        // ============================================================
-        // 4. PAPARAN DASHBOARD (KPI, LEADERBOARD & LIVE FEED)
-        // ============================================================
-        function renderAll() {
-            renderKPI();
-            renderLeaderboard();
-            renderLiveFeed();
-            renderSimGrid();
-            renderStudentsTable();
-            renderReportsTable();
-            lucide.createIcons();
-        }
-
-        function renderKPI() {
-            const today = getTodayISO();
-            const totalStudents = students.length;
-            const presentSet = new Set(
-                records
-                    .filter(r => r.date === today && r.prayer === activePrayerId)
-                    .map(r => r.uid)
-            );
-            const present = presentSet.size;
-            const pct = totalStudents > 0 ? Math.round((present / totalStudents) * 100) : 0;
-
-            const presentEl = document.getElementById('kpi-present');
-            const totalEl = document.getElementById('kpi-total');
-            const pctEl = document.getElementById('kpi-percent');
-            const barEl = document.getElementById('kpi-bar');
-
-            if (presentEl) presentEl.textContent = present;
-            if (totalEl) totalEl.textContent = totalStudents;
-            if (pctEl) pctEl.textContent = `${pct}%`;
-            if (barEl) barEl.style.width = `${pct}%`;
-        }
-
-        function renderLeaderboard() {
-            const list = document.getElementById('leaderboard-list');
-            if (!list) return;
-            const top = [...students]
-                .sort((a, b) => (b.points || 0) - (a.points || 0))
-                .slice(0, 10);
-
-            if (!top.length) {
-                list.innerHTML = `<div class="text-xs text-slate-500 text-center py-6">Tiada data pelajar.</div>`;
-                return;
-            }
-
-            list.innerHTML = top.map((s, idx) => {
-                const medal = idx === 0 ? 'bg-amber-400 text-slate-950' : idx === 1 ? 'bg-slate-300 text-slate-950' : idx === 2 ? 'bg-amber-700 text-white' : 'bg-slate-800 text-slate-300';
-                return `
-                    <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-950/60 border border-slate-800/90">
-                        <div class="w-7 h-7 rounded-xl ${medal} flex items-center justify-center font-mono text-xs font-black shrink-0">${idx + 1}</div>
-                        <div class="flex-1 min-w-0">
-                            <div class="text-xs sm:text-sm font-bold text-white truncate">${s.name}</div>
-                            <div class="text-[11px] text-slate-400 truncate">${s.className}</div>
-                        </div>
-                        <div class="text-right shrink-0">
-                            <div class="font-mono text-sm font-black text-amber-300">${s.points || 0}</div>
-                            <div class="text-[10px] text-slate-500 uppercase">Mata</div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function renderLiveFeed() {
-            const list = document.getElementById('live-feed-list');
-            const badge = document.getElementById('feed-count-badge');
-            if (!list) return;
-
-            const latest = records.slice(0, 30);
-            if (badge) badge.textContent = `${records.length} Rekod`;
-
-            if (!latest.length) {
-                list.innerHTML = `
-                    <div class="flex flex-col items-center justify-center py-16 text-center text-slate-500">
-                        <i data-lucide="scan-line" class="w-12 h-12 mb-3 opacity-40"></i>
-                        <p class="text-sm font-bold text-slate-400">Belum ada imbasan kad NFC</p>
-                        <p class="text-xs mt-1">Imbas kad pelajar di pembaca USB atau guna tab Simulasi Pantas</p>
-                    </div>
-                `;
-                return;
-            }
-
-            list.innerHTML = latest.map((r, i) => `
-                <div class="${i === 0 ? 'feed-pop border-emerald-400/50 bg-emerald-950/35' : 'border-slate-800/90 bg-slate-950/55'} flex items-center justify-between gap-3 p-3 rounded-2xl border transition">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0 font-black text-xs">
-                            ${r.prayer.slice(0, 3).toUpperCase()}
-                        </div>
-                        <div class="min-w-0">
-                            <div class="text-sm font-extrabold text-white truncate">${r.studentName}</div>
-                            <div class="text-xs text-slate-400 truncate">${r.className} • <span class="font-mono text-emerald-300">${r.prayer}</span></div>
-                        </div>
-                    </div>
-                    <div class="text-right shrink-0">
-                        <div class="font-mono text-xs sm:text-sm font-bold text-slate-200">${r.time}</div>
-                        <div class="text-[11px] font-bold text-amber-300">+${r.points || 10} Mata</div>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        // ============================================================
-        // 5. PENGESANAN NFC (USB KEYBOARD-WEDGE & WEB NFC ANDROID)
-        // ============================================================
-        function setupUSBKeyboardListener() {
-            window.addEventListener('keydown', (e) => {
-                const tag = document.activeElement?.tagName;
-                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-
-                if (e.key === 'Enter') {
-                    const code = nfcBuffer.trim();
-                    nfcBuffer = '';
-                    clearTimeout(nfcBufferTimer);
-                    if (code.length >= 4) {
-                        processNFCScan(code);
-                    }
-                    return;
-                }
-
-                if (e.key.length === 1) {
-                    nfcBuffer += e.key;
-                    clearTimeout(nfcBufferTimer);
-                    nfcBufferTimer = setTimeout(() => {
-                        const code = nfcBuffer.trim();
-                        nfcBuffer = '';
-                        if (code.length >= 6) {
-                            processNFCScan(code);
-                        }
-                    }, 120);
-                }
-            });
-        }
-
-        function simulateScan(uid) {
-            processNFCScan(uid);
-        }
-
-        function handleManualAdminScan(e) {
-            e.preventDefault();
-            const inp = document.getElementById('admin-manual-uid');
-            const uid = inp.value.trim();
-            if (!uid) return;
-            inp.value = '';
-            processNFCScan(uid);
-        }
-
-        async function startWebNFC() {
-            const btnText = document.getElementById('web-nfc-text');
-            if (!('NDEFReader' in window)) {
-                showScanToast('warning', 'Web NFC Tidak Disokong', 'Guna Google Chrome di Android', 'Peranti/pelayar ini tidak menyokong Web NFC secara terus.');
-                return;
-            }
-            try {
-                const ndef = new NDEFReader();
-                await ndef.scan();
-                if (btnText) btnText.textContent = 'NFC Telefon Aktif';
-                showScanToast('success', 'Web NFC Aktif', 'Sedia Mengimbas', 'Sentuhkan kad NFC pelajar di belakang telefon.');
-                ndef.onreading = (event) => {
-                    const rawSerial = (event.serialNumber || '').replace(/:/g, '').toUpperCase();
-                    if (rawSerial) processNFCScan(rawSerial);
-                };
-            } catch (err) {
-                showScanToast('error', 'Gagal Aktifkan NFC', 'Semak kebenaran & HTTPS', err.message || 'Sila aktifkan NFC di tetapan telefon.');
-            }
-        }
-
-        function processNFCScan(rawUid) {
-            if (isProcessingScan) return;
-            isProcessingScan = true;
-            setTimeout(() => { isProcessingScan = false; }, 350);
-
-            // Sekat imbasan di luar waktu yang ditetapkan (10 minit sebelum hingga 1 jam/2 jam selepas)
-            if (!isScanWindowOpen) {
-                playBeep('warning');
-                const openStr = nextWindowInfo && nextWindowInfo.openAt
-                    ? nextWindowInfo.openAt.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false })
-                    : '';
-                const prayerName = nextWindowInfo ? nextWindowInfo.id : activePrayerId;
-                showScanToast(
-                    'warning',
-                    'Imbasan Ditutup',
-                    `Belum Waktu ${prayerName}`,
-                    `Imbasan dibuka 10 minit sebelum waktu solat${openStr ? ' (pada ' + openStr + ')' : ''}.`
-                );
-                return;
-            }
-
-            const uid = String(rawUid).trim().toUpperCase();
-            const stu = students.find(s => String(s.uid).trim().toUpperCase() === uid);
-
-            if (!stu) {
-                playBeep('error');
-                showScanToast('error', 'Kad Tidak Berdaftar', `UID: ${uid}`, 'Sila daftar kad ini di panel Admin / Tetapan.');
-                return;
-            }
-
-            const today = getTodayISO();
-            const already = records.some(r => r.date === today && r.prayer === activePrayerId && String(r.uid).toUpperCase() === uid);
-            if (already) {
-                playBeep('warning');
-                showScanToast('warning', 'Sudah Direkodkan', stu.name, `${stu.className} telah mengimbas untuk solat ${activePrayerId}.`);
-                return;
-            }
-
-            const now = new Date();
-            const timeStr = now.toLocaleTimeString('ms-MY', { hour12: false });
-            const earnedPoints = 10;
-            const newRecord = {
-                date: today,
-                time: timeStr,
-                uid: stu.uid,
-                studentName: stu.name,
-                className: stu.className,
-                prayer: activePrayerId,
-                points: earnedPoints
+    function loadAll() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.students = Array.isArray(parsed.students) ? parsed.students : [];
+          state.records = Array.isArray(parsed.records) ? parsed.records : [];
+          if (parsed.settings) {
+            state.settings = {
+              ...state.settings,
+              ...parsed.settings,
+              sheetsUrl: (parsed.settings.sheetsUrl || DEFAULT_SHEETS_URL).trim()
             };
+          }
+        }
+      } catch (e) {
+        console.warn('Gagal baca localStorage:', e);
+      }
+    }
 
-            records.unshift(newRecord);
-            stu.points = (stu.points || 0) + earnedPoints;
-            saveAll();
-            renderAll();
-            playBeep('success');
-            showScanToast('success', `Kehadiran ${activePrayerId}`, stu.name, `${stu.className} • ${timeStr} (+${earnedPoints} Mata)`);
+    function saveAll() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Gagal simpan localStorage:', e);
+      }
+    }
 
-            if (sheetsUrl) {
-                postScanToSheets(stu.uid, activePrayerId, earnedPoints);
-            }
+    function getTodayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function parseTimeToToday(timeStr) {
+      const [hh, mm] = (timeStr || '00:00').split(':').map(Number);
+      const d = new Date();
+      d.setHours(hh || 0, mm || 0, 0, 0);
+      return d;
+    }
+
+    function getScanWindowStatus(now = new Date()) {
+      const day = now.getDay(); // 1 = Isnin, 2 = Selasa
+      const prayers = state.settings.prayers || DEFAULT_PRAYERS;
+
+      for (const p of prayers) {
+        const pTime = parseTimeToToday(p.time);
+        const openTime = new Date(pTime.getTime() - 10 * 60 * 1000); // 10 minit sebelum
+        const closeMinutes = (p.id === 'Zohor' && (day === 1 || day === 2)) ? 120 : 60; // 2 jam Zohor Isnin/Selasa, lain 1 jam
+        const closeTime = new Date(pTime.getTime() + closeMinutes * 60 * 1000);
+
+        if (now >= openTime && now <= closeTime) {
+          return { isOpen: true, prayer: p, openTime, closeTime, closeMinutes };
+        }
+      }
+
+      // Cari waktu solat seterusnya
+      for (const p of prayers) {
+        const pTime = parseTimeToToday(p.time);
+        const openTime = new Date(pTime.getTime() - 10 * 60 * 1000);
+        if (now < openTime) {
+          return { isOpen: false, nextPrayer: p, nextOpen: openTime };
+        }
+      }
+
+      // Selepas Isyak, tunjuk Subuh esok
+      const subuhTomorrow = parseTimeToToday(prayers[0].time);
+      subuhTomorrow.setDate(subuhTomorrow.getDate() + 1);
+      const nextOpen = new Date(subuhTomorrow.getTime() - 10 * 60 * 1000);
+      return { isOpen: false, nextPrayer: prayers[0], nextOpen };
+    }
+
+    function formatDuration(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      const s = String(totalSec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function tickClockAndCountdown() {
+      const now = new Date();
+      const clockEl = document.getElementById('live-clock');
+      const dateEl = document.getElementById('live-date');
+      if (clockEl) {
+        clockEl.textContent = now.toLocaleTimeString('ms-MY', { hour12: false });
+      }
+      if (dateEl) {
+        dateEl.textContent = now.toLocaleDateString('ms-MY', {
+          weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+        });
+      }
+
+      const status = getScanWindowStatus(now);
+      const labelEl = document.getElementById('scan-window-label');
+      const nameEl = document.getElementById('active-prayer-name');
+      const timerEl = document.getElementById('countdown-timer');
+      const hintEl = document.getElementById('scan-window-hint');
+
+      if (status.isOpen) {
+        if (labelEl) {
+          labelEl.textContent = 'TEMPOH IMBASAN DIBUKA (TUTUP DALAM)';
+          labelEl.className = 'text-[11px] uppercase tracking-wider font-bold text-emerald-300';
+        }
+        if (nameEl) nameEl.textContent = status.prayer.label;
+        if (timerEl) {
+          timerEl.textContent = formatDuration(status.closeTime - now);
+          timerEl.className = 'text-3xl md:text-4xl font-mono font-black tracking-widest text-emerald-300 my-1';
+        }
+        if (hintEl) hintEl.textContent = `Sila imbas kad NFC pelajar untuk waktu ${status.prayer.label}.`;
+      } else {
+        if (labelEl) {
+          labelEl.textContent = 'IMBASAN DITUTUP (BUKA DALAM)';
+          labelEl.className = 'text-[11px] uppercase tracking-wider font-bold text-amber-300';
+        }
+        if (nameEl) nameEl.textContent = status.nextPrayer.label;
+        if (timerEl) {
+          timerEl.textContent = formatDuration(status.nextOpen - now);
+          timerEl.className = 'text-3xl md:text-4xl font-mono font-black tracking-widest text-amber-300 my-1';
+        }
+        if (hintEl) hintEl.textContent = `Dibuka 10 minit sebelum waktu ${status.nextPrayer.label} (${status.nextPrayer.time}).`;
+      }
+
+      renderPrayerBar(status.isOpen ? status.prayer.id : null);
+      renderKPI(status.isOpen ? status.prayer.id : null);
+    }
+
+    function renderPrayerBar(activeId) {
+      const bar = document.getElementById('prayer-bar');
+      if (!bar) return;
+      const prayers = state.settings.prayers || DEFAULT_PRAYERS;
+      bar.innerHTML = prayers.map(p => {
+        const isActive = p.id === activeId;
+        return `
+          <div class="rounded-xl p-2 text-center border transition ${isActive ? 'prayer-pill-active text-white' : 'bg-slate-800/70 border-slate-700 text-slate-300'}">
+            <div class="text-[10px] md:text-xs font-extrabold uppercase tracking-wide">${p.label}</div>
+            <div class="text-xs md:text-sm font-mono font-bold mt-0.5">${p.time}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderKPI(activePrayerId) {
+      const total = state.students.length;
+      const today = getTodayISO();
+      const count = activePrayerId
+        ? new Set(state.records.filter(r => r.date === today && r.prayer === activePrayerId).map(r => r.uid)).size
+        : 0;
+      const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+
+      const countEl = document.getElementById('kpi-prayer-count');
+      const barEl = document.getElementById('kpi-progress-bar');
+      if (countEl) countEl.textContent = `${count} / ${total} (${pct}%)`;
+      if (barEl) barEl.style.width = `${pct}%`;
+    }
+
+    function renderLeaderboard() {
+      const container = document.getElementById('leaderboard-list');
+      const totalBadge = document.getElementById('total-students-badge');
+      if (totalBadge) totalBadge.textContent = `${state.students.length} Pelajar`;
+      if (!container) return;
+
+      if (state.students.length === 0) {
+        container.innerHTML = `<div class="text-center text-xs text-slate-400 py-8">Tiada data pelajar. Sila tekan Segerak.</div>`;
+        return;
+      }
+
+      const pointsMap = {};
+      state.records.forEach(r => {
+        pointsMap[r.uid] = (pointsMap[r.uid] || 0) + Number(r.points || 1);
+      });
+
+      const ranked = [...state.students]
+        .map(s => ({ ...s, totalPoints: pointsMap[s.uid] || 0 }))
+        .sort((a, b) => b.totalPoints - a.totalPoints || a.name.localeCompare(b.name))
+        .slice(0, 15);
+
+      container.innerHTML = ranked.map((s, idx) => {
+        const badgeColor = idx === 0 ? 'bg-amber-400 text-slate-900'
+          : idx === 1 ? 'bg-slate-300 text-slate-900'
+          : idx === 2 ? 'bg-amber-700 text-white'
+          : 'bg-slate-700 text-slate-200';
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-800/70 border border-slate-700/80">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-6 h-6 rounded-full ${badgeColor} text-xs font-black flex items-center justify-center shrink-0">
+                ${idx + 1}
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${s.name}</div>
+                <div class="text-[10px] text-slate-400 truncate">${s.class || '-'}</div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs font-black text-sky-300">${s.totalPoints}</div>
+              <div class="text-[9px] text-slate-400 uppercase">Mata</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderLiveFeed() {
+      const container = document.getElementById('live-feed-container');
+      const badge = document.getElementById('today-records-badge');
+      const today = getTodayISO();
+      const todayRecords = state.records.filter(r => r.date === today);
+      if (badge) badge.textContent = `${todayRecords.length} Rekod`;
+      if (!container) return;
+
+      const listToShow = state.records.slice(0, 30);
+      if (listToShow.length === 0) {
+        container.innerHTML = `
+          <div class="flex flex-col items-center justify-center text-center py-12 text-slate-400">
+            <div class="text-3xl mb-2">🪪</div>
+            <div class="text-sm font-bold text-slate-300">Belum ada imbasan kad NFC</div>
+            <div class="text-xs mt-1">Imbas kad pelajar di pembaca USB atau guna tab Simulasi</div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = listToShow.map(r => `
+        <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-800/75 border border-emerald-500/30 animate-pop">
+          <div class="min-w-0">
+            <div class="text-xs md:text-sm font-extrabold text-white truncate">${r.name}</div>
+            <div class="text-[11px] text-sky-300">${r.class || '-'} • <span class="text-emerald-300 font-bold">${r.prayer}</span></div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-xs font-mono font-bold text-slate-200">${r.time}</div>
+            <div class="text-[10px] text-slate-400">${r.date}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderSimGrid() {
+      const grid = document.getElementById('sim-student-grid');
+      if (!grid) return;
+      grid.innerHTML = state.students.map(s => `
+        <button onclick="processNFCScan('${s.uid}', true)"
+          class="text-left p-2 rounded-lg bg-slate-800 hover:bg-sky-700/50 border border-slate-600 transition">
+          <div class="font-bold text-white truncate">${s.name}</div>
+          <div class="text-[10px] text-slate-400">${s.uid} • ${s.class}</div>
+        </button>
+      `).join('');
+    }
+
+    function renderAll() {
+      renderLeaderboard();
+      renderLiveFeed();
+      renderSimGrid();
+      tickClockAndCountdown();
+    }
+
+    function setSyncBadge(online, text) {
+      const badge = document.getElementById('sync-status-badge');
+      if (!badge) return;
+      if (online) {
+        badge.textContent = text || 'Online: Google Sheets';
+        badge.className = 'px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 font-semibold';
+      } else {
+        badge.textContent = text || 'Offline / Lokal';
+        badge.className = 'px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 font-semibold';
+      }
+    }
+
+    // ✅ FUNGSI SEGERAK GOOGLE SHEETS YANG TELAH DIBETULKAN (SESUAI TELEFON & CHROMEBOOK)
+    async function syncFromGoogleSheets(manual = false) {
+      const url = (state.settings?.sheetsUrl || DEFAULT_SHEETS_URL || '').trim();
+      if (!url) {
+        setSyncBadge(false, 'URL Kosong');
+        if (manual) showScanToast('error', 'URL Kosong', 'Sila masukkan URL Google Apps Script (/exec).');
+        return false;
+      }
+
+      setSyncBadge(false, 'Menyegerak...');
+
+      try {
+        // Tambah ?t=timestamp supaya pelayar telefon tidak guna cache lama
+        const fetchUrl = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+        const res = await fetch(fetchUrl, { method: 'GET', redirect: 'follow' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+
+        const data = await res.json();
+
+        // 1. Proses senarai pelajar dari kunci "pelajar" (format JSON anda)
+        const rawPelajar = Array.isArray(data.pelajar)
+          ? data.pelajar
+          : (Array.isArray(data.students) ? data.students : (Array.isArray(data) ? data : []));
+
+        if (rawPelajar.length > 0) {
+          state.students = rawPelajar.map(p => ({
+            uid: String(p.uid ?? p.UID ?? '').trim(),
+            name: String(p.nama ?? p.name ?? p.Nama ?? '').trim(),
+            class: String(p.kelas ?? p.class ?? p.Kelas ?? '').trim(),
+            status: String(p.status ?? p.Status ?? 'Aktif').trim()
+          })).filter(p => p.uid && p.name);
         }
 
-        // ============================================================
-        // 7. INTEGRASI GOOGLE SHEETS (GET & POST)
-        // ============================================================
-        function updateSheetsStatusBadge() {
-            const badge = document.getElementById('sheets-status-badge');
-            if (!badge) return;
-            if (isSheetsOnline && sheetsUrl) {
-                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
-                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Online: Google Sheets`;
-            } else {
-                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-800/90 text-slate-300 border border-slate-600/70';
-                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Lokal`;
-            }
+        // 2. Proses rekod kehadiran terkini (jika ada dipulangkan oleh Apps Script)
+        const rawRekod = Array.isArray(data.rekod)
+          ? data.rekod
+          : (Array.isArray(data.records) ? data.records : []);
+
+        if (rawRekod.length > 0) {
+          state.records = rawRekod.map(r => ({
+            date: String(r.tarikh ?? r.date ?? r.Tarikh ?? '').trim(),
+            time: String(r.masa ?? r.time ?? r.Masa ?? '').trim(),
+            uid: String(r.uid ?? r.UID ?? '').trim(),
+            name: String(r.nama ?? r.name ?? r.Nama ?? '').trim(),
+            class: String(r.kelas ?? r.class ?? r.Kelas ?? '').trim(),
+            prayer: String(r.waktu ?? r.prayer ?? r.Waktu ?? '').trim(),
+            points: Number(r.mata ?? r.points ?? r.Mata ?? 1)
+          })).filter(r => r.name);
         }
 
-        function saveSheetsConfig(showMsg = false) {
-            const inp = document.getElementById('gs-url-input');
-            const toggle = document.getElementById('gs-autosync-toggle');
-            if (inp) sheetsUrl = inp.value.trim();
-            if (toggle) autoSyncEnabled = toggle.checked;
-            saveAll();
-            startAutoSyncLoop();
-            if (showMsg) {
-                showScanToast('success', 'Tetapan Disimpan', 'Google Sheets', 'Konfigurasi URL & Auto-Sync telah dikemaskini.');
-            }
+        saveAll();
+        renderAll();
+        setSyncBadge(true, 'Online: Google Sheets');
+
+        if (manual) {
+          showScanToast('success', 'Segerak Berjaya', `${state.students.length} pelajar & ${state.records.length} rekod dimuat turun.`);
         }
-
-        function startAutoSyncLoop() {
-            if (autoSyncInterval) clearInterval(autoSyncInterval);
-            if (autoSyncEnabled && sheetsUrl) {
-                autoSyncInterval = setInterval(() => syncFromGoogleSheets(false), 60000);
-            }
+        return true;
+      } catch (err) {
+        console.error('Ralat sync Google Sheets:', err);
+        setSyncBadge(false, 'Ralat Segerak');
+        if (manual) {
+          showScanToast('error', 'Gagal Segerak', 'Tidak dapat membaca data JSON dari Google Sheets.');
         }
+        return false;
+      }
+    }
 
-        async function syncFromGoogleSheets(showFeedback = false) {
-            const logEl = document.getElementById('gs-sync-log');
-            if (!sheetsUrl) {
-                isSheetsOnline = false;
-                updateSheetsStatusBadge();
-                if (logEl) logEl.textContent = 'Status: Tiada URL Google Apps Script ditetapkan.';
-                return;
-            }
-            try {
-                if (logEl && showFeedback) logEl.textContent = 'Status: Sedang menyegerak dengan Google Sheets...';
-                const res = await fetch(sheetsUrl);
-                const json = await res.json();
-                if (json.status === 'ok') {
-                    isSheetsOnline = true;
-                    updateSheetsStatusBadge();
-                    if (Array.isArray(json.pelajar) && json.pelajar.length > 0) {
-                        const oldPointsMap = new Map(students.map(s => [String(s.uid).toUpperCase(), s.points || 0]));
-                        students = json.pelajar.map((p, idx) => ({
-                            id: 'gs_' + idx,
-                            uid: String(p.uid).trim(),
-                            name: String(p.nama || '').trim(),
-                            className: String(p.kelas || '').trim(),
-                            points: oldPointsMap.get(String(p.uid).trim().toUpperCase()) || 0
-                        }));
-                    }
-                    saveAll();
-                    renderAll();
-                    const ts = new Date().toLocaleTimeString('ms-MY', { hour12: false });
-                    if (logEl) logEl.textContent = `Status: Berjaya disegerak pada ${ts} (${students.length} pelajar).`;
-                    if (showFeedback) {
-                        showScanToast('success', 'Segerak Berjaya', 'Google Sheets Online', `${students.length} rekod pelajar dimuatkan.`);
-                    }
-                }
-            } catch (err) {
-                isSheetsOnline = false;
-                updateSheetsStatusBadge();
-                if (logEl) logEl.textContent = `Status: Gagal menyambung (${err.message}). Menggunakan data lokal.`;
-                if (showFeedback) {
-                    showScanToast('error', 'Ralat Segerak', 'Google Sheets', 'Semak URL /exec dan kebenaran Web App (Anyone).');
-                }
-            }
+    async function postScanToSheets(record) {
+      const url = (state.settings?.sheetsUrl || DEFAULT_SHEETS_URL || '').trim();
+      if (!url) return;
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'scan',
+            tarikh: record.date,
+            masa: record.time,
+            uid: record.uid,
+            nama: record.name,
+            kelas: record.class,
+            waktu: record.prayer,
+            mata: record.points
+          })
+        });
+      } catch (err) {
+        console.warn('Gagal hantar ke Google Sheets:', err);
+      }
+    }
+
+    function processNFCScan(rawUid, isSim = false) {
+      const uid = String(rawUid || '').trim();
+      if (!uid) return;
+
+      // 1. Semak sekatan masa solat
+      const windowStatus = getScanWindowStatus(new Date());
+      if (!windowStatus.isOpen) {
+        playBeep('error');
+        showScanToast('error', 'Imbasan Ditutup', `Waktu imbasan dibuka 10 minit sebelum ${windowStatus.nextPrayer.label} (${windowStatus.nextPrayer.time}).`);
+        return;
+      }
+
+      // 2. Cari pelajar berdasarkan UID
+      const student = state.students.find(s => String(s.uid).trim() === uid);
+      if (!student) {
+        playBeep('error');
+        showScanToast('error', 'Kad Tidak Dikenali', `UID "${uid}" tiada dalam senarai pelajar.`);
+        return;
+      }
+
+      const today = getTodayISO();
+      const prayerName = windowStatus.prayer.id;
+
+      // 3. Elak imbasan berganda untuk waktu solat yang sama hari ini
+      const already = state.records.some(r => r.date === today && r.prayer === prayerName && r.uid === uid);
+      if (already) {
+        playBeep('error');
+        showScanToast('warning', 'Sudah Direkod', `${student.name} sudah mengimbas untuk waktu ${prayerName} hari ini.`);
+        return;
+      }
+
+      const now = new Date();
+      const record = {
+        date: today,
+        time: now.toLocaleTimeString('ms-MY', { hour12: false }),
+        uid: student.uid,
+        name: student.name,
+        class: student.class,
+        prayer: prayerName,
+        points: 1
+      };
+
+      state.records.unshift(record);
+      saveAll();
+      renderAll();
+      playBeep('success');
+      showScanToast('success', `${student.name} ✓`, `Hadir waktu ${prayerName} (${record.time})${isSim ? ' [Simulasi]' : ''}`);
+      postScanToSheets(record);
+    }
+
+    function setupUSBKeyboardListener() {
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+        const now = Date.now();
+        if (now - usbLastTime > 120) usbBuffer = '';
+        usbLastTime = now;
+
+        if (e.key === 'Enter') {
+          if (usbBuffer.length >= 4) {
+            processNFCScan(usbBuffer, false);
+          }
+          usbBuffer = '';
+        } else if (e.key.length === 1) {
+          usbBuffer += e.key;
         }
+      });
+    }
 
-        async function postScanToSheets(uid, prayer, points) {
-            if (!sheetsUrl) return;
-            try {
-                await fetch(sheetsUrl, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        action: 'imbas',
-                        uid: uid,
-                        waktu_solat: prayer,
-                        mata: points
-                    })
-                });
-            } catch (err) {
-                console.warn('Gagal hantar imbasan ke Google Sheets:', err);
-            }
-        }
+    async function startWebNFC() {
+      if (!('NDEFReader' in window)) {
+        showScanToast('warning', 'Web NFC Tidak Disokong', 'Gunakan Google Chrome pada Android untuk imbasan NFC telefon.');
+        return;
+      }
+      try {
+        const ndef = new NDEFReader();
+        await ndef.scan();
+        showScanToast('success', 'NFC Telefon Aktif', 'Sila rapatkan kad pelajar ke belakang telefon.');
+        ndef.onreading = (event) => {
+          const serial = (event.serialNumber || '').replace(/:/g, '').toUpperCase();
+          processNFCScan(serial, false);
+        };
+      } catch (err) {
+        showScanToast('error', 'Ralat NFC Telefon', err.message || 'Gagal mengaktifkan NFC.');
+      }
+    }
 
-        async function postRegisterToSheets(uid, name, className) {
-            if (!sheetsUrl) return;
-            try {
-                await fetch(sheetsUrl, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        action: 'daftar',
-                        uid: uid,
-                        nama: name,
-                        kelas: className
-                    })
-                });
-            } catch (err) {
-                console.warn('Gagal hantar pendaftaran ke Google Sheets:', err);
-            }
-        }
+    let toastTimer = null;
+    function showScanToast(type, title, msg) {
+      const box = document.getElementById('scan-toast');
+      const tEl = document.getElementById('toast-title');
+      const mEl = document.getElementById('toast-msg');
+      if (!box || !tEl || !mEl) return;
 
-        // ============================================================
-        // 8. TOAST NOTIFIKASI & BUNYI (WEB AUDIO)
-        // ============================================================
-        function showScanToast(type, badge, title, subtitle) {
-            const toast = document.getElementById('scan-toast');
-            const iconWrap = document.getElementById('toast-icon-wrap');
-            const icon = document.getElementById('toast-icon');
-            const badgeEl = document.getElementById('toast-badge');
-            const titleEl = document.getElementById('toast-title');
-            const subEl = document.getElementById('toast-subtitle');
-            if (!toast) return;
+      tEl.textContent = title;
+      mEl.textContent = msg;
 
-            const themes = {
-                success: {
-                    box: 'bg-emerald-950/95 border-emerald-400',
-                    iconBg: 'bg-emerald-500/25 text-emerald-300',
-                    iconName: 'check-circle-2',
-                    badgeText: 'text-emerald-300',
-                    subText: 'text-emerald-100/80'
-                },
-                warning: {
-                    box: 'bg-amber-950/95 border-amber-400',
-                    iconBg: 'bg-amber-500/25 text-amber-300',
-                    iconName: 'alert-triangle',
-                    badgeText: 'text-amber-300',
-                    subText: 'text-amber-100/80'
-                },
-                error: {
-                    box: 'bg-rose-950/95 border-rose-400',
-                    iconBg: 'bg-rose-500/25 text-rose-300',
-                    iconName: 'x-circle',
-                    badgeText: 'text-rose-300',
-                    subText: 'text-rose-100/80'
-                }
-            };
-            const t = themes[type] || themes.success;
-            toast.className = `fixed top-6 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-xl rounded-2xl p-4 shadow-2xl border-2 toast-active ${t.box}`;
-            iconWrap.className = `w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${t.iconBg}`;
-            icon.setAttribute('data-lucide', t.iconName);
-            badgeEl.className = `text-xs font-extrabold uppercase tracking-wider mb-0.5 ${t.badgeText}`;
-            badgeEl.textContent = badge;
-            titleEl.textContent = title;
-            subEl.className = `text-sm font-medium mt-0.5 ${t.subText}`;
-            subEl.textContent = subtitle;
+      if (type === 'success') {
+        box.className = 'fixed top-5 left-1/2 -translate-x-1/2 z-50 min-w-[290px] max-w-[92vw] rounded-2xl p-4 shadow-2xl border bg-emerald-900/95 border-emerald-400 text-emerald-50 animate-pop';
+      } else if (type === 'warning') {
+        box.className = 'fixed top-5 left-1/2 -translate-x-1/2 z-50 min-w-[290px] max-w-[92vw] rounded-2xl p-4 shadow-2xl border bg-amber-900/95 border-amber-400 text-amber-50 animate-pop';
+      } else {
+        box.className = 'fixed top-5 left-1/2 -translate-x-1/2 z-50 min-w-[290px] max-w-[92vw] rounded-2xl p-4 shadow-2xl border bg-rose-900/95 border-rose-400 text-rose-50 animate-pop';
+      }
 
-            lucide.createIcons();
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                toast.classList.add('hidden');
-            }, 3200);
-        }
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { box.classList.add('hidden'); }, 3500);
+    }
 
-        function playBeep(type) {
-            if (!soundEnabled) return;
-            try {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                const ctx = new AudioCtx();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.connect(gain);
-                gain.connect(ctx.destination);
+    function playBeep(type) {
+      if (!state.settings.sound) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = type === 'success' ? 880 : 280;
+        osc.type = type === 'success' ? 'sine' : 'square';
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + (type === 'success' ? 0.16 : 0.28));
+      } catch (e) {}
+    }
 
-                if (type === 'success') {
-                    osc.frequency.value = 880;
-                    gain.gain.value = 0.08;
-                    osc.start();
-                    osc.stop(ctx.currentTime + 0.14);
-                } else if (type === 'warning') {
-                    osc.frequency.value = 520;
-                    gain.gain.value = 0.08;
-                    osc.start();
-                    osc.stop(ctx.currentTime + 0.18);
-                } else {
-                    osc.frequency.value = 240;
-                    gain.gain.value = 0.1;
-                    osc.start();
-                    osc.stop(ctx.currentTime + 0.25);
-                }
-            } catch {}
-        }
+    function toggleSound() {
+      state.settings.sound = !state.settings.sound;
+      saveAll();
+      const btn = document.getElementById('btn-sound');
+      if (btn) btn.textContent = `🔊 Bunyi: ${state.settings.sound ? 'ON' : 'OFF'}`;
+    }
 
-        function toggleSound() {
-            soundEnabled = !soundEnabled;
-            saveAll();
-            updateSoundUI();
-        }
+    // MODAL ADMIN & KATA LALUAN
+    function openAdminModal() {
+      document.getElementById('admin-pwd-input').value = '';
+      document.getElementById('pwd-error').classList.add('hidden');
+      document.getElementById('pwd-modal').classList.replace('hidden', 'flex');
+      setTimeout(() => document.getElementById('admin-pwd-input').focus(), 100);
+    }
+    function closePwdModal() {
+      document.getElementById('pwd-modal').classList.replace('flex', 'hidden');
+    }
+    function verifyAdminPassword() {
+      const val = document.getElementById('admin-pwd-input').value.trim();
+      if (val === (state.settings.adminPassword || '1234')) {
+        closePwdModal();
+        populateAdminForm();
+        document.getElementById('admin-modal').classList.replace('hidden', 'flex');
+      } else {
+        document.getElementById('pwd-error').classList.remove('hidden');
+      }
+    }
+    function closeAdminModal() {
+      document.getElementById('admin-modal').classList.replace('flex', 'hidden');
+    }
+    function switchAdminTab(tab) {
+      ['sheets', 'times', 'sim'].forEach(t => {
+        document.getElementById(`admin-tab-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`admin-tab-${t}`).classList.toggle('flex', t === tab);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        btn.className = t === tab
+          ? 'flex-1 py-2.5 bg-sky-600/30 text-sky-300 border-b-2 border-sky-400'
+          : 'flex-1 py-2.5 text-slate-400';
+      });
+    }
+    function populateAdminForm() {
+      document.getElementById('input-sheets-url').value = state.settings.sheetsUrl || DEFAULT_SHEETS_URL;
+      document.getElementById('input-autosync').checked = !!state.settings.autoSync;
+      const box = document.getElementById('prayer-time-inputs');
+      box.innerHTML = (state.settings.prayers || DEFAULT_PRAYERS).map(p => `
+        <div class="bg-slate-800/70 p-2 rounded-xl border border-slate-700">
+          <label class="block text-[11px] font-bold text-sky-300 mb-1">${p.label}</label>
+          <input id="time-input-${p.id}" type="time" value="${p.time}"
+            class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white text-xs" />
+        </div>
+      `).join('');
+    }
+    function saveSheetsSettings() {
+      state.settings.sheetsUrl = document.getElementById('input-sheets-url').value.trim();
+      state.settings.autoSync = document.getElementById('input-autosync').checked;
+      saveAll();
+      showScanToast('success', 'Tetapan Disimpan', 'URL Google Sheets telah dikemas kini.');
+    }
+    function saveTimeSettings() {
+      state.settings.prayers = (state.settings.prayers || DEFAULT_PRAYERS).map(p => ({
+        ...p,
+        time: document.getElementById(`time-input-${p.id}`)?.value || p.time
+      }));
+      const newPwd = document.getElementById('input-new-pwd').value.trim();
+      if (newPwd) state.settings.adminPassword = newPwd;
+      saveAll();
+      renderAll();
+      showScanToast('success', 'Tetapan Disimpan', 'Waktu solat & kata laluan dikemas kini.');
+    }
 
-        function updateSoundUI() {
-            const text = document.getElementById('sound-text');
-            const icon = document.getElementById('sound-icon');
-            if (text) text.textContent = soundEnabled ? 'Bunyi: Aktif' : 'Bunyi: Senyap';
-            if (icon) icon.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
-            lucide.createIcons();
-        }
+    function init() {
+      loadAll();
+      const btnSound = document.getElementById('btn-sound');
+      if (btnSound) btnSound.textContent = `🔊 Bunyi: ${state.settings.sound ? 'ON' : 'OFF'}`;
 
-        // ============================================================
-        // 6. MODAL ADMIN / TETAPAN (DILINDUNGI KATA LALUAN)
-        // ============================================================
-        function openAdminModal() {
-            const passModal = document.getElementById('admin-pass-modal');
-            const inp = document.getElementById('admin-pass-input');
-            const err = document.getElementById('admin-pass-error');
-            inp.value = '';
-            err.classList.add('hidden');
-            passModal.classList.remove('hidden');
-            passModal.classList.add('flex');
-            lucide.createIcons();
-            setTimeout(() => inp.focus(), 100);
-        }
+      renderAll();
+      setupUSBKeyboardListener();
+      setInterval(tickClockAndCountdown, 1000);
 
-        function closeAdminPassModal() {
-            const passModal = document.getElementById('admin-pass-modal');
-            passModal.classList.add('hidden');
-            passModal.classList.remove('flex');
-        }
+      // Auto-sync terus semasa dibuka supaya phone & Chromebook sentiasa sama
+      if (state.settings.autoSync && state.settings.sheetsUrl) {
+        syncFromGoogleSheets(false);
+      }
+    }
 
-        function verifyAdminPassword(e) {
-            e.preventDefault();
-            const entered = document.getElementById('admin-pass-input').value;
-            const currentPass = settings.adminPass || '1234';
-            if (entered === currentPass) {
-                closeAdminPassModal();
-                const modal = document.getElementById('admin-modal');
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-                renderSettingsForm();
-                renderSimGrid();
-                renderStudentsTable();
-                renderReportsTable();
-                lucide.createIcons();
-            } else {
-                playBeep('error');
-                document.getElementById('admin-pass-error').classList.remove('hidden');
-                document.getElementById('admin-pass-input').select();
-            }
-        }
-
-        function closeAdminModal() {
-            const modal = document.getElementById('admin-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        function switchAdminTab(tab) {
-            ['sheets', 'register', 'students', 'sim', 'settings', 'reports'].forEach(id => {
-                const panel = document.getElementById(`atab-${id}`);
-                const btn = document.getElementById(`atab-btn-${id}`);
-                if (panel) panel.classList.toggle('hidden', id !== tab);
-                if (btn) {
-                    btn.className = id === tab
-                        ? 'atab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer bg-emerald-600 text-white'
-                        : 'atab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:bg-slate-800';
-                }
-            });
-        }
-
-        function renderSimGrid() {
-            const grid = document.getElementById('sim-student-grid');
-            if (!grid) return;
-            grid.innerHTML = students.map(s => `
-                <button onclick="simulateScan('${s.uid}')"
-                    class="text-left p-3 rounded-2xl bg-slate-950/70 hover:bg-emerald-900/50 border border-slate-800 hover:border-emerald-500/50 transition cursor-pointer">
-                    <div class="text-sm font-bold text-white truncate">${s.name}</div>
-                    <div class="flex items-center justify-between text-xs text-slate-400 mt-1">
-                        <span>${s.className}</span>
-                        <span class="font-mono text-emerald-400">${s.uid}</span>
-                    </div>
-                </button>
-            `).join('');
-        }
-
-        function renderStudentsTable() {
-            const tbody = document.getElementById('admin-students-tbody');
-            if (!tbody) return;
-            tbody.innerHTML = students.map(s => `
-                <tr class="hover:bg-slate-800/40">
-                    <td class="py-2.5 px-4 font-semibold text-white">${s.name}</td>
-                    <td class="py-2.5 px-4 text-slate-300">${s.className}</td>
-                    <td class="py-2.5 px-4 font-mono text-xs text-emerald-300">${s.uid}</td>
-                    <td class="py-2.5 px-4 font-mono text-xs text-amber-300 font-bold">${s.points || 0}</td>
-                    <td class="py-2.5 px-4 text-right whitespace-nowrap">
-                        <button onclick="editStudent('${s.id}')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold mr-1 cursor-pointer">Edit</button>
-                        <button onclick="deleteStudent('${s.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-xs font-bold cursor-pointer">Padam</button>
-                    </td>
-                </tr>
-            `).join('');
-        }
-
-        function saveStudent(e) {
-            e.preventDefault();
-            const editId = document.getElementById('edit-student-id').value;
-            const name = document.getElementById('stu-name').value.trim();
-            const className = document.getElementById('stu-class').value.trim();
-            const uid = document.getElementById('stu-uid').value.trim().toUpperCase();
-
-            if (students.some(s => s.uid.toUpperCase() === uid && s.id !== editId)) {
-                showScanToast('error', 'UID Sudah Digunakan', uid, 'Sila guna UID kad NFC yang berlainan.');
-                return;
-            }
-
-            if (editId) {
-                const idx = students.findIndex(s => s.id === editId);
-                if (idx !== -1) students[idx] = { ...students[idx], name, className, uid };
-            } else {
-                students.push({ id: 's_' + Date.now(), name, className, uid, points: 0 });
-                if (sheetsUrl) {
-                    postRegisterToSheets(uid, name, className);
-                }
-            }
-            saveAll();
-            resetStudentForm();
-            renderAll();
-            showScanToast('success', 'Berjaya Disimpan', name, 'Data pelajar NFC telah dikemaskini.');
-        }
-
-        function editStudent(id) {
-            const s = students.find(x => x.id === id);
-            if (!s) return;
-            switchAdminTab('register');
-            document.getElementById('edit-student-id').value = s.id;
-            document.getElementById('stu-name').value = s.name;
-            document.getElementById('stu-class').value = s.className;
-            document.getElementById('stu-uid').value = s.uid;
-            document.getElementById('student-form-heading').textContent = 'Kemaskini Pelajar';
-            document.getElementById('cancel-edit-btn').classList.remove('hidden');
-        }
-
-        function resetStudentForm() {
-            document.getElementById('student-form').reset();
-            document.getElementById('edit-student-id').value = '';
-            document.getElementById('student-form-heading').textContent = 'Tambah Pelajar Baharu';
-            document.getElementById('cancel-edit-btn').classList.add('hidden');
-        }
-
-        function deleteStudent(id) {
-            students = students.filter(s => s.id !== id);
-            saveAll();
-            renderAll();
-        }
-
-        function renderSettingsForm() {
-            document.getElementById('setting-school-name').value = settings.schoolName;
-            const passEl = document.getElementById('setting-admin-pass');
-            if (passEl) passEl.value = '';
-            const wrap = document.getElementById('prayer-settings-inputs');
-            wrap.innerHTML = settings.prayers.map(p => `
-                <div class="bg-slate-900 border border-slate-700 rounded-xl p-3">
-                    <label class="block text-xs font-bold text-slate-300 mb-1">${p.id}</label>
-                    <input type="time" data-prayer-id="${p.id}" value="${p.time}" required
-                        class="prayer-time-input w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-sm">
-                </div>
-            `).join('');
-        }
-
-        function saveSettings(e) {
-            e.preventDefault();
-            settings.schoolName = document.getElementById('setting-school-name').value.trim();
-            const newPass = document.getElementById('setting-admin-pass')?.value.trim();
-            if (newPass) {
-                settings.adminPass = newPass;
-            }
-            document.querySelectorAll('.prayer-time-input').forEach(inp => {
-                const pid = inp.dataset.prayerId;
-                const found = settings.prayers.find(p => p.id === pid);
-                if (found) found.time = inp.value;
-            });
-            saveAll();
-            document.getElementById('display-school-name').textContent = settings.schoolName;
-            tickClockAndCountdown();
-            renderPrayerBar();
-            showScanToast('success', 'Tetapan Disimpan', settings.schoolName, 'Jadual 5 waktu solat telah dikemaskini.');
-        }
-
-        function renderReportsTable() {
-            const dFilter = document.getElementById('report-date-filter')?.value;
-            const pFilter = document.getElementById('report-prayer-filter')?.value || 'ALL';
-            const filtered = records.filter(r => (!dFilter || r.date === dFilter) && (pFilter === 'ALL' || r.prayer === pFilter));
-            const tbody = document.getElementById('admin-reports-tbody');
-            if (!tbody) return;
-            tbody.innerHTML = filtered.map(r => `
-                <tr class="hover:bg-slate-800/40">
-                    <td class="py-2.5 px-4 font-mono text-xs text-slate-400">${r.date}</td>
-                    <td class="py-2.5 px-4 text-emerald-300 font-semibold">${r.prayer}</td>
-                    <td class="py-2.5 px-4 font-mono text-xs text-slate-200">${r.time}</td>
-                    <td class="py-2.5 px-4 font-semibold text-white">${r.studentName}</td>
-                    <td class="py-2.5 px-4 text-slate-300">${r.className}</td>
-                    <td class="py-2.5 px-4 text-right font-mono text-xs text-amber-300 font-bold">+${r.points || 10}</td>
-                </tr>
-            `).join('') || `<tr><td colspan="6" class="py-8 text-center text-slate-500">Tiada rekod untuk tapisan ini.</td></tr>`;
-        }
-
-        function exportCSV() {
-            const dFilter = document.getElementById('report-date-filter').value;
-            const pFilter = document.getElementById('report-prayer-filter').value;
-            const filtered = records.filter(r => (!dFilter || r.date === dFilter) && (pFilter === 'ALL' || r.prayer === pFilter));
-            if (!filtered.length) {
-                showScanToast('warning', 'Tiada Data', 'Tiada rekod untuk dieksport', 'Sila pilih tarikh atau waktu lain.');
-                return;
-            }
-            const headers = ['Tarikh', 'Waktu Solat', 'Masa', 'Nama Pelajar', 'Kelas', 'UID Kad', 'Mata'];
-            const rows = filtered.map(r => [r.date, r.prayer, r.time, `"${r.studentName.replace(/"/g, '""')}"`, `"${r.className}"`, `="${r.uid}"`, r.points || 10]);
-            const csv = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `Kehadiran_Solat_Kiosk_${dFilter || 'Semua'}.csv`;
-            a.click();
-            URL.revokeObjectURL(url);
-        }
-
-        function clearTodayRecords() {
-            const today = getTodayISO();
-            records = records.filter(r => r.date !== today);
-            saveAll();
-            renderAll();
-            showScanToast('warning', 'Rekod Dipadam', `Tarikh ${today}`, 'Semua rekod hari ini telah dikosongkan.');
-        }
-
-        window.addEventListener('DOMContentLoaded', init);
-    </script>
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
 </body>
 </html>
