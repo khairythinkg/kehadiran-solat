@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Sistem Kehadiran Solat 5 Waktu (NFC) - Surau Kiosk</title>
+  <title id="page-title">Sistem Kehadiran Solat 5 Waktu (NFC)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; user-select: none; }
@@ -15,6 +15,10 @@
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       min-height: 100vh;
       overflow-x: hidden;
+      transition: background 0.3s ease;
+    }
+    body.theme-perempuan {
+      background: linear-gradient(135deg, #2e1065 0%, #4c1d95 50%, #1e1b4b 100%);
     }
     .glass-card {
       background: rgba(15, 23, 42, 0.72);
@@ -22,10 +26,19 @@
       border: 1px solid rgba(56, 189, 248, 0.25);
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
+    body.theme-perempuan .glass-card {
+      background: rgba(30, 27, 75, 0.72);
+      border-color: rgba(192, 132, 252, 0.35);
+    }
     .prayer-pill-active {
       background: linear-gradient(135deg, #0284c7, #0ea5e9);
       border-color: #7dd3fc !important;
       box-shadow: 0 0 18px rgba(14, 165, 233, 0.55);
+    }
+    body.theme-perempuan .prayer-pill-active {
+      background: linear-gradient(135deg, #7e22ce, #a855f7);
+      border-color: #e9d5ff !important;
+      box-shadow: 0 0 18px rgba(168, 85, 247, 0.55);
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -46,8 +59,8 @@
           ☪
         </div>
         <div>
-          <h1 class="text-sm md:text-lg font-extrabold tracking-wide text-white uppercase">
-            Maahad Tahfiz Ihya' Al-Ahmadi
+          <h1 id="surau-heading" class="text-sm md:text-lg font-extrabold tracking-wide text-white uppercase">
+            Surau Lelaki • Maahad Tahfiz Ihya' Al-Ahmadi
           </h1>
           <div class="flex items-center gap-2 text-[11px] md:text-xs text-sky-200/80">
             <span>Sistem Kehadiran Solat 5 Waktu (NFC)</span>
@@ -73,7 +86,7 @@
     <div id="prayer-bar" class="grid grid-cols-5 gap-1.5 md:gap-2"></div>
   </header>
 
-  <!-- KANDUNGAN UTAMA (SESUAI UNTUK PORTRAIT & LANDSCAPE) -->
+  <!-- KANDUNGAN UTAMA -->
   <main class="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1">
 
     <!-- LAJUR KIRI: COUNTDOWN, KPI & LEADERBOARD -->
@@ -133,7 +146,7 @@
               <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
               Last Presence / Kehadiran Terkini
             </h3>
-            <p class="text-[11px] text-slate-300">Paparan langsung imbasan kad NFC pelajar</p>
+            <p id="feed-subtitle" class="text-[11px] text-slate-300">Paparan langsung imbasan kad NFC pelajar</p>
           </div>
           <span id="today-records-badge" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 border border-slate-600 text-sky-200 font-bold">
             0 Rekod
@@ -145,8 +158,8 @@
     </div>
   </main>
 
-  <!-- BAR BAWAH: BUTANG ADMIN -->
-  <footer class="flex items-center justify-between px-1">
+  <!-- BAR BAWAH: BUTANG ADMIN & TUKAR SURAU -->
+  <footer class="flex flex-wrap items-center justify-between gap-2 px-1">
     <div class="flex items-center gap-2">
       <button onclick="toggleSound()" id="btn-sound"
         class="px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-600 text-xs font-semibold text-slate-200">
@@ -156,6 +169,10 @@
         class="px-3 py-1.5 rounded-xl bg-slate-800/80 border border-sky-500/50 text-xs font-semibold text-sky-200">
         🔄 Segerak
       </button>
+      <a id="switch-surau-link" href="?surau=perempuan"
+        class="px-3 py-1.5 rounded-xl bg-slate-800/80 border border-purple-400/50 text-xs font-semibold text-purple-200">
+        🔄 Surau Perempuan
+      </a>
     </div>
     <button onclick="openAdminModal()"
       class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-lg border border-sky-400/50 transition">
@@ -188,7 +205,7 @@
   <div id="admin-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center p-3">
     <div class="glass-card rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
       <div class="p-4 border-b border-slate-700 flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-white">⚙️ Panel Admin & Tetapan</h3>
+        <h3 id="admin-modal-title" class="text-base font-extrabold text-white">⚙️ Panel Admin & Tetapan</h3>
         <button onclick="closeAdminModal()" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
       </div>
 
@@ -250,7 +267,12 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'solat_nfc_kiosk_v3';
+    // ✅ KESAN SURAU SECARA AUTOMATIK DARI URL (?surau=perempuan atau ?surau=lelaki)
+    const urlParams = new URLSearchParams(window.location.search);
+    const IS_PEREMPUAN = (urlParams.get('surau') || '').toLowerCase() === 'perempuan';
+    const SURAU_NAME = IS_PEREMPUAN ? 'Surau Perempuan' : 'Surau Lelaki';
+
+    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v1' : 'solat_nfc_kiosk_v3';
     const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxzFVonKi2vYsN5kVRrBDglbTh0qRt0-bS8bn1AYa5taF-3_XArL88qimlNAjRc-Zv9Ig/exec';
 
     const DEFAULT_PRAYERS = [
@@ -275,6 +297,38 @@
 
     let usbBuffer = '';
     let usbLastTime = 0;
+
+    function applySurauTheme() {
+      const titleEl = document.getElementById('page-title');
+      const headingEl = document.getElementById('surau-heading');
+      const feedSubEl = document.getElementById('feed-subtitle');
+      const switchLink = document.getElementById('switch-surau-link');
+      const adminTitle = document.getElementById('admin-modal-title');
+
+      if (IS_PEREMPUAN) {
+        document.body.classList.add('theme-perempuan');
+        if (titleEl) titleEl.textContent = 'Kehadiran Solat NFC - Surau Perempuan';
+        if (headingEl) headingEl.textContent = "Surau Perempuan • Maahad Tahfiz Ihya' Al-Ahmadi";
+        if (feedSubEl) feedSubEl.textContent = 'Paparan langsung imbasan kad NFC (Surau Perempuan)';
+        if (adminTitle) adminTitle.textContent = '⚙️ Panel Admin • Surau Perempuan';
+        if (switchLink) {
+          switchLink.href = '?surau=lelaki';
+          switchLink.textContent = '🔄 Surau Lelaki';
+          switchLink.className = 'px-3 py-1.5 rounded-xl bg-slate-800/80 border border-sky-400/50 text-xs font-semibold text-sky-200';
+        }
+      } else {
+        document.body.classList.remove('theme-perempuan');
+        if (titleEl) titleEl.textContent = 'Kehadiran Solat NFC - Surau Lelaki';
+        if (headingEl) headingEl.textContent = "Surau Lelaki • Maahad Tahfiz Ihya' Al-Ahmadi";
+        if (feedSubEl) feedSubEl.textContent = 'Paparan langsung imbasan kad NFC (Surau Lelaki)';
+        if (adminTitle) adminTitle.textContent = '⚙️ Panel Admin • Surau Lelaki';
+        if (switchLink) {
+          switchLink.href = '?surau=perempuan';
+          switchLink.textContent = '🔄 Surau Perempuan';
+          switchLink.className = 'px-3 py-1.5 rounded-xl bg-slate-800/80 border border-purple-400/50 text-xs font-semibold text-purple-200';
+        }
+      }
+    }
 
     function loadAll() {
       try {
@@ -325,8 +379,8 @@
 
       for (const p of prayers) {
         const pTime = parseTimeToToday(p.time);
-        const openTime = new Date(pTime.getTime() - 10 * 60 * 1000); // 10 minit sebelum
-        const closeMinutes = (p.id === 'Zohor' && (day === 1 || day === 2)) ? 120 : 60; // 2 jam Zohor Isnin/Selasa, lain 1 jam
+        const openTime = new Date(pTime.getTime() - 10 * 60 * 1000);
+        const closeMinutes = (p.id === 'Zohor' && (day === 1 || day === 2)) ? 120 : 60;
         const closeTime = new Date(pTime.getTime() + closeMinutes * 60 * 1000);
 
         if (now >= openTime && now <= closeTime) {
@@ -334,7 +388,6 @@
         }
       }
 
-      // Cari waktu solat seterusnya
       for (const p of prayers) {
         const pTime = parseTimeToToday(p.time);
         const openTime = new Date(pTime.getTime() - 10 * 60 * 1000);
@@ -343,7 +396,6 @@
         }
       }
 
-      // Selepas Isyak, tunjuk Subuh esok
       const subuhTomorrow = parseTimeToToday(prayers[0].time);
       subuhTomorrow.setDate(subuhTomorrow.getDate() + 1);
       const nextOpen = new Date(subuhTomorrow.getTime() - 10 * 60 * 1000);
@@ -362,9 +414,7 @@
       const now = new Date();
       const clockEl = document.getElementById('live-clock');
       const dateEl = document.getElementById('live-date');
-      if (clockEl) {
-        clockEl.textContent = now.toLocaleTimeString('ms-MY', { hour12: false });
-      }
+      if (clockEl) clockEl.textContent = now.toLocaleTimeString('ms-MY', { hour12: false });
       if (dateEl) {
         dateEl.textContent = now.toLocaleDateString('ms-MY', {
           weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
@@ -493,7 +543,7 @@
         container.innerHTML = `
           <div class="flex flex-col items-center justify-center text-center py-12 text-slate-400">
             <div class="text-3xl mb-2">🪪</div>
-            <div class="text-sm font-bold text-slate-300">Belum ada imbasan kad NFC</div>
+            <div class="text-sm font-bold text-slate-300">Belum ada imbasan di ${SURAU_NAME}</div>
             <div class="text-xs mt-1">Imbas kad pelajar di pembaca USB atau guna tab Simulasi</div>
           </div>
         `;
@@ -545,7 +595,6 @@
       }
     }
 
-    // ✅ FUNGSI SEGERAK GOOGLE SHEETS YANG TELAH DIBETULKAN (SESUAI TELEFON & CHROMEBOOK)
     async function syncFromGoogleSheets(manual = false) {
       const url = (state.settings?.sheetsUrl || DEFAULT_SHEETS_URL || '').trim();
       if (!url) {
@@ -557,14 +606,13 @@
       setSyncBadge(false, 'Menyegerak...');
 
       try {
-        // Tambah ?t=timestamp supaya pelayar telefon tidak guna cache lama
         const fetchUrl = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
         const res = await fetch(fetchUrl, { method: 'GET', redirect: 'follow' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
 
         const data = await res.json();
 
-        // 1. Proses senarai pelajar dari kunci "pelajar" (format JSON anda)
+        // 1. Proses senarai pelajar
         const rawPelajar = Array.isArray(data.pelajar)
           ? data.pelajar
           : (Array.isArray(data.students) ? data.students : (Array.isArray(data) ? data : []));
@@ -578,29 +626,40 @@
           })).filter(p => p.uid && p.name);
         }
 
-        // 2. Proses rekod kehadiran terkini (jika ada dipulangkan oleh Apps Script)
+        // 2. Proses rekod kehadiran & tapis mengikut surau semasa sahaja
         const rawRekod = Array.isArray(data.rekod)
           ? data.rekod
-          : (Array.isArray(data.records) ? data.records : []);
+          : (Array.isArray(data.records) ? data.records : (Array.isArray(data.kehadiran) ? data.kehadiran : []));
 
-        if (rawRekod.length > 0) {
-          state.records = rawRekod.map(r => ({
-            date: String(r.tarikh ?? r.date ?? r.Tarikh ?? '').trim(),
+        state.records = rawRekod.map(r => {
+          let rawDate = String(r.tarikh ?? r.date ?? r.Tarikh ?? '').trim();
+          if (rawDate.includes('T')) rawDate = rawDate.split('T')[0];
+          const dmyMatch = rawDate.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+          if (dmyMatch) {
+            rawDate = `${dmyMatch[3]}-${dmyMatch[2].padStart(2, '0')}-${dmyMatch[1].padStart(2, '0')}`;
+          }
+          return {
+            date: rawDate,
             time: String(r.masa ?? r.time ?? r.Masa ?? '').trim(),
             uid: String(r.uid ?? r.UID ?? '').trim(),
             name: String(r.nama ?? r.name ?? r.Nama ?? '').trim(),
             class: String(r.kelas ?? r.class ?? r.Kelas ?? '').trim(),
             prayer: String(r.waktu ?? r.prayer ?? r.Waktu ?? '').trim(),
-            points: Number(r.mata ?? r.points ?? r.Mata ?? 1)
-          })).filter(r => r.name);
-        }
+            points: Number(r.mata ?? r.points ?? r.Mata ?? 1),
+            surau: String(r.surau ?? r.Surau ?? '').trim()
+          };
+        }).filter(r => {
+          if (!r.name) return false;
+          if (IS_PEREMPUAN) return r.surau === 'Surau Perempuan';
+          return !r.surau || r.surau === 'Surau Lelaki';
+        });
 
         saveAll();
         renderAll();
         setSyncBadge(true, 'Online: Google Sheets');
 
         if (manual) {
-          showScanToast('success', 'Segerak Berjaya', `${state.students.length} pelajar & ${state.records.length} rekod dimuat turun.`);
+          showScanToast('success', 'Segerak Berjaya', `${state.students.length} pelajar & ${state.records.length} rekod ${SURAU_NAME}.`);
         }
         return true;
       } catch (err) {
@@ -629,7 +688,8 @@
             nama: record.name,
             kelas: record.class,
             waktu: record.prayer,
-            mata: record.points
+            mata: record.points,
+            surau: SURAU_NAME
           })
         });
       } catch (err) {
@@ -641,7 +701,6 @@
       const uid = String(rawUid || '').trim();
       if (!uid) return;
 
-      // 1. Semak sekatan masa solat
       const windowStatus = getScanWindowStatus(new Date());
       if (!windowStatus.isOpen) {
         playBeep('error');
@@ -649,7 +708,6 @@
         return;
       }
 
-      // 2. Cari pelajar berdasarkan UID
       const student = state.students.find(s => String(s.uid).trim() === uid);
       if (!student) {
         playBeep('error');
@@ -660,7 +718,6 @@
       const today = getTodayISO();
       const prayerName = windowStatus.prayer.id;
 
-      // 3. Elak imbasan berganda untuk waktu solat yang sama hari ini
       const already = state.records.some(r => r.date === today && r.prayer === prayerName && r.uid === uid);
       if (already) {
         playBeep('error');
@@ -676,14 +733,15 @@
         name: student.name,
         class: student.class,
         prayer: prayerName,
-        points: 1
+        points: 1,
+        surau: SURAU_NAME
       };
 
       state.records.unshift(record);
       saveAll();
       renderAll();
       playBeep('success');
-      showScanToast('success', `${student.name} ✓`, `Hadir waktu ${prayerName} (${record.time})${isSim ? ' [Simulasi]' : ''}`);
+      showScanToast('success', `${student.name} ✓`, `Hadir ${prayerName} di ${SURAU_NAME} (${record.time})${isSim ? ' [Simulasi]' : ''}`);
       postScanToSheets(record);
     }
 
@@ -697,9 +755,7 @@
         usbLastTime = now;
 
         if (e.key === 'Enter') {
-          if (usbBuffer.length >= 4) {
-            processNFCScan(usbBuffer, false);
-          }
+          if (usbBuffer.length >= 4) processNFCScan(usbBuffer, false);
           usbBuffer = '';
         } else if (e.key.length === 1) {
           usbBuffer += e.key;
@@ -770,7 +826,6 @@
       if (btn) btn.textContent = `🔊 Bunyi: ${state.settings.sound ? 'ON' : 'OFF'}`;
     }
 
-    // MODAL ADMIN & KATA LALUAN
     function openAdminModal() {
       document.getElementById('admin-pwd-input').value = '';
       document.getElementById('pwd-error').classList.add('hidden');
@@ -834,6 +889,7 @@
     }
 
     function init() {
+      applySurauTheme();
       loadAll();
       const btnSound = document.getElementById('btn-sound');
       if (btnSound) btnSound.textContent = `🔊 Bunyi: ${state.settings.sound ? 'ON' : 'OFF'}`;
@@ -842,7 +898,6 @@
       setupUSBKeyboardListener();
       setInterval(tickClockAndCountdown, 1000);
 
-      // Auto-sync terus semasa dibuka supaya phone & Chromebook sentiasa sama
       if (state.settings.autoSync && state.settings.sheetsUrl) {
         syncFromGoogleSheets(false);
       }
