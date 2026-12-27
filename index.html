@@ -28,7 +28,6 @@
             color: #f8fafc;
             overflow-x: hidden;
         }
-        /* Frame optimum untuk TV Kiosk menegak (9:16) & kemas di desktop */
         .kiosk-shell {
             max-width: 960px;
             min-height: 100vh;
@@ -58,7 +57,6 @@
         .toast-active {
             animation: toastDrop 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
-        /* Scrollbar halus */
         ::-webkit-scrollbar { width: 5px; height: 5px; }
         ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
         ::-webkit-scrollbar-thumb { background: rgba(52, 211, 153, 0.35); border-radius: 999px; }
@@ -226,7 +224,7 @@
                     <i id="sound-icon" data-lucide="volume-2" class="w-3.5 h-3.5 text-amber-400"></i>
                     <span id="sound-text">Bunyi: Aktif</span>
                 </button>
-                <span class="text-slate-500 hidden sm:inline font-mono">v2.5 Kiosk</span>
+                <span class="text-slate-500 hidden sm:inline font-mono">v2.6 Kiosk</span>
             </div>
         </footer>
     </div>
@@ -618,6 +616,8 @@
         let records = [];
         let soundEnabled = true;
         let activePrayerId = 'Isyak';
+        let isScanWindowOpen = false;
+        let nextWindowInfo = null;
         let toastTimer = null;
         const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxzFVonKi2vYsN5kVRrBDglbTh0qRt0-bS8bn1AYa5taF-3_XArL88qimlNAjRc-Zv9Ig/exec';
         let sheetsUrl = DEFAULT_SHEETS_URL;
@@ -625,7 +625,6 @@
         let autoSyncInterval = null;
         let isSheetsOnline = false;
 
-        // Penimbal untuk 2 pembaca kad USB NFC (keyboard-wedge)
         let nfcBuffer = '';
         let nfcBufferTimer = null;
         let isProcessingScan = false;
@@ -715,7 +714,6 @@
         // 3. JAM, BAR 5 WAKTU SOLAT & COUNTDOWN (10 MINIT AWAL, 1 JAM / 2 JAM)
         // ============================================================
         function getCloseOffsetMinutes(prayerId, dayOfWeek) {
-            // Isnin (1) dan Selasa (2) waktu Zohor ditutup selepas 2 jam (120 minit)
             if (prayerId === 'Zohor' && (dayOfWeek === 1 || dayOfWeek === 2)) {
                 return 120;
             }
@@ -793,6 +791,8 @@
             const prevPrayerId = activePrayerId;
 
             if (openPrayer) {
+                isScanWindowOpen = true;
+                nextWindowInfo = null;
                 activePrayerId = openPrayer.id;
                 if (statusLabel) {
                     statusLabel.textContent = 'Tempoh Imbasan Dibuka (Tutup Dalam)';
@@ -807,6 +807,8 @@
                     descEl.textContent = `Sila imbas kad NFC pelajar di sisi kiri atau kanan TV${extraNote}`;
                 }
             } else if (nextPrayer) {
+                isScanWindowOpen = false;
+                nextWindowInfo = nextPrayer;
                 activePrayerId = nextPrayer.id;
                 if (statusLabel) {
                     statusLabel.textContent = 'Menunggu Waktu Imbasan Seterusnya';
@@ -995,6 +997,22 @@
             if (isProcessingScan) return;
             isProcessingScan = true;
             setTimeout(() => { isProcessingScan = false; }, 350);
+
+            // Sekat imbasan di luar waktu yang ditetapkan (10 minit sebelum hingga 1 jam/2 jam selepas)
+            if (!isScanWindowOpen) {
+                playBeep('warning');
+                const openStr = nextWindowInfo && nextWindowInfo.openAt
+                    ? nextWindowInfo.openAt.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', hour12: false })
+                    : '';
+                const prayerName = nextWindowInfo ? nextWindowInfo.id : activePrayerId;
+                showScanToast(
+                    'warning',
+                    'Imbasan Ditutup',
+                    `Belum Waktu ${prayerName}`,
+                    `Imbasan dibuka 10 minit sebelum waktu solat${openStr ? ' (pada ' + openStr + ')' : ''}.`
+                );
+                return;
+            }
 
             const uid = String(rawUid).trim().toUpperCase();
             const stu = students.find(s => String(s.uid).trim().toUpperCase() === uid);
