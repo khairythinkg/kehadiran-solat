@@ -272,7 +272,7 @@
     const IS_PEREMPUAN = (urlParams.get('surau') || '').toLowerCase() === 'perempuan';
     const SURAU_NAME = IS_PEREMPUAN ? 'Surau Perempuan' : 'Surau Lelaki';
 
-    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v2' : 'solat_nfc_kiosk_v4';
+    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v3' : 'solat_nfc_kiosk_v5';
     const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxzFVonKi2vYsN5kVRrBDglbTh0qRt0-bS8bn1AYa5taF-3_XArL88qimlNAjRc-Zv9Ig/exec';
 
     const DEFAULT_PRAYERS = [
@@ -636,10 +636,12 @@
           });
         }
 
-        // 2. Proses rekod kehadiran & tapis mengikut surau semasa sahaja
+        // 2. Proses rekod kehadiran & tapis mengikut UID pelajar surau semasa (elak campur walaupun rekod lama)
         const rawRekod = Array.isArray(data.rekod)
           ? data.rekod
           : (Array.isArray(data.records) ? data.records : (Array.isArray(data.kehadiran) ? data.kehadiran : []));
+
+        const allowedUids = new Set(state.students.map(s => s.uid));
 
         state.records = rawRekod.map(r => {
           let rawDate = String(r.tarikh ?? r.date ?? r.Tarikh ?? '').trim();
@@ -660,6 +662,8 @@
           };
         }).filter(r => {
           if (!r.name) return false;
+          // Wajib padan dengan jantina pelajar surau semasa
+          if (allowedUids.size > 0 && !allowedUids.has(r.uid)) return false;
           if (IS_PEREMPUAN) return r.surau === 'Surau Perempuan';
           return !r.surau || r.surau === 'Surau Lelaki';
         });
