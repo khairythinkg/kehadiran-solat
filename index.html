@@ -272,7 +272,7 @@
     const IS_PEREMPUAN = (urlParams.get('surau') || '').toLowerCase() === 'perempuan';
     const SURAU_NAME = IS_PEREMPUAN ? 'Surau Perempuan' : 'Surau Lelaki';
 
-    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v1' : 'solat_nfc_kiosk_v3';
+    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v2' : 'solat_nfc_kiosk_v4';
     const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxzFVonKi2vYsN5kVRrBDglbTh0qRt0-bS8bn1AYa5taF-3_XArL88qimlNAjRc-Zv9Ig/exec';
 
     const DEFAULT_PRAYERS = [
@@ -612,7 +612,7 @@
 
         const data = await res.json();
 
-        // 1. Proses senarai pelajar
+        // 1. Proses senarai pelajar & tapis mengikut Jantina (L / P)
         const rawPelajar = Array.isArray(data.pelajar)
           ? data.pelajar
           : (Array.isArray(data.students) ? data.students : (Array.isArray(data) ? data : []));
@@ -622,8 +622,18 @@
             uid: String(p.uid ?? p.UID ?? '').trim(),
             name: String(p.nama ?? p.name ?? p.Nama ?? '').trim(),
             class: String(p.kelas ?? p.class ?? p.Kelas ?? '').trim(),
-            status: String(p.status ?? p.Status ?? 'Aktif').trim()
-          })).filter(p => p.uid && p.name);
+            status: String(p.status ?? p.Status ?? 'Aktif').trim(),
+            jantina: String(p.jantina ?? p.Jantina ?? '').trim().toUpperCase()
+          })).filter(p => {
+            if (!p.uid || !p.name) return false;
+            // Utamakan lajur Jantina (L / P) dari tab Pelajar
+            if (p.jantina === 'P') return IS_PEREMPUAN;
+            if (p.jantina === 'L') return !IS_PEREMPUAN;
+            // Sandaran auto-kesan BIN / BINTI jika lajur Jantina kosong
+            const namaUpper = p.name.toUpperCase();
+            const isFemale = /\b(BINTI|BT\.?)\b/.test(namaUpper);
+            return IS_PEREMPUAN ? isFemale : !isFemale;
+          });
         }
 
         // 2. Proses rekod kehadiran & tapis mengikut surau semasa sahaja
@@ -711,7 +721,7 @@
       const student = state.students.find(s => String(s.uid).trim() === uid);
       if (!student) {
         playBeep('error');
-        showScanToast('error', 'Kad Tidak Dikenali', `UID "${uid}" tiada dalam senarai pelajar.`);
+        showScanToast('error', 'Kad Tidak Dikenali', `UID "${uid}" tiada dalam senarai ${SURAU_NAME}.`);
         return;
       }
 
