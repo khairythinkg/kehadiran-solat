@@ -62,8 +62,10 @@
           <h1 id="surau-heading" class="text-sm md:text-lg font-extrabold tracking-wide text-white uppercase">
             Surau Lelaki • Maahad Tahfiz Ihya' Al-Ahmadi
           </h1>
-          <div class="flex items-center gap-2 text-[11px] md:text-xs text-sky-200/80">
+          <div class="flex flex-wrap items-center gap-2 text-[11px] md:text-xs text-sky-200/80">
             <span>Sistem Kehadiran Solat 5 Waktu (NFC)</span>
+            <span>•</span>
+            <span id="prayer-source-badge" class="text-sky-300 font-semibold">Zon Banting (SGR03)</span>
             <span>•</span>
             <span id="sync-status-badge" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 font-semibold">
               Menyambung...
@@ -240,6 +242,9 @@
 
         <!-- TAB WAKTU SOLAT & KATA LALUAN -->
         <div id="admin-tab-times" class="hidden flex-col gap-3">
+          <div class="p-2.5 rounded-xl bg-sky-900/40 border border-sky-500/40 text-[11px] text-sky-200">
+            ℹ️ Waktu solat diselaraskan secara automatik dari <strong>Zon Banting (SGR03)</strong> melalui Google Apps Script setiap kali halaman disegerakkan.
+          </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="prayer-time-inputs"></div>
           <div class="p-2.5 rounded-xl bg-slate-800/70 border border-slate-600 text-[11px] text-slate-300 leading-relaxed">
             <strong>Peraturan Tempoh Imbasan:</strong><br/>
@@ -272,7 +277,7 @@
     const IS_PEREMPUAN = (urlParams.get('surau') || '').toLowerCase() === 'perempuan';
     const SURAU_NAME = IS_PEREMPUAN ? 'Surau Perempuan' : 'Surau Lelaki';
 
-    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v3' : 'solat_nfc_kiosk_v5';
+    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v4' : 'solat_nfc_kiosk_v6';
     const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxzFVonKi2vYsN5kVRrBDglbTh0qRt0-bS8bn1AYa5taF-3_XArL88qimlNAjRc-Zv9Ig/exec';
 
     const DEFAULT_PRAYERS = [
@@ -291,6 +296,7 @@
         autoSync: true,
         sound: true,
         adminPassword: '1234',
+        prayerSource: 'Banting (SGR03)',
         prayers: JSON.parse(JSON.stringify(DEFAULT_PRAYERS))
       }
     };
@@ -577,6 +583,8 @@
     }
 
     function renderAll() {
+      const srcBadge = document.getElementById('prayer-source-badge');
+      if (srcBadge) srcBadge.textContent = `Zon ${state.settings.prayerSource || 'Banting (SGR03)'}`;
       renderLeaderboard();
       renderLiveFeed();
       renderSimGrid();
@@ -626,17 +634,15 @@
             jantina: String(p.jantina ?? p.Jantina ?? '').trim().toUpperCase()
           })).filter(p => {
             if (!p.uid || !p.name) return false;
-            // Utamakan lajur Jantina (L / P) dari tab Pelajar
             if (p.jantina === 'P') return IS_PEREMPUAN;
             if (p.jantina === 'L') return !IS_PEREMPUAN;
-            // Sandaran auto-kesan BIN / BINTI jika lajur Jantina kosong
             const namaUpper = p.name.toUpperCase();
             const isFemale = /\b(BINTI|BT\.?)\b/.test(namaUpper);
             return IS_PEREMPUAN ? isFemale : !isFemale;
           });
         }
 
-        // 2. Proses rekod kehadiran & tapis mengikut UID pelajar surau semasa (elak campur walaupun rekod lama)
+        // 2. Proses rekod kehadiran & tapis mengikut UID pelajar surau semasa
         const rawRekod = Array.isArray(data.rekod)
           ? data.rekod
           : (Array.isArray(data.records) ? data.records : (Array.isArray(data.kehadiran) ? data.kehadiran : []));
@@ -662,18 +668,28 @@
           };
         }).filter(r => {
           if (!r.name) return false;
-          // Wajib padan dengan jantina pelajar surau semasa
           if (allowedUids.size > 0 && !allowedUids.has(r.uid)) return false;
           if (IS_PEREMPUAN) return r.surau === 'Surau Perempuan';
           return !r.surau || r.surau === 'Surau Lelaki';
         });
+
+        // 3. Selaraskan waktu solat automatik dari Google Apps Script (Zon Banting SGR03)
+        if (data.waktuSolat && typeof data.waktuSolat === 'object') {
+          state.settings.prayers = (state.settings.prayers || DEFAULT_PRAYERS).map(p => ({
+            ...p,
+            time: data.waktuSolat[p.id] ? String(data.waktuSolat[p.id]).slice(0, 5) : p.time
+          }));
+          if (data.waktuSolat.sumber) {
+            state.settings.prayerSource = String(data.waktuSolat.sumber);
+          }
+        }
 
         saveAll();
         renderAll();
         setSyncBadge(true, 'Online: Google Sheets');
 
         if (manual) {
-          showScanToast('success', 'Segerak Berjaya', `${state.students.length} pelajar & ${state.records.length} rekod ${SURAU_NAME}.`);
+          showScanToast('success', 'Segerak Berjaya', `${state.students.length} pelajar & waktu solat ${state.settings.prayerSource}.`);
         }
         return true;
       } catch (err) {
