@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title id="page-title">Sistem Kehadiran Solat 5 Waktu (NFC) • MIA</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pustaka AI Pengesahan Wajah (Client-Side) -->
+  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <style>
     * { box-sizing: border-box; user-select: none; }
     body {
@@ -71,6 +73,7 @@
       100% { transform: scale(1); opacity: 1; }
     }
     .animate-pop { animation: popIn 0.35s ease-out forwards; }
+    #face-video-inline { transform: scaleX(-1); }
   </style>
 </head>
 <body class="p-3 md:p-4 flex flex-col gap-3">
@@ -93,6 +96,9 @@
               <span>•</span>
               <span id="prayer-source-badge" class="text-sky-300 font-semibold">Zon Banting (SGR03)</span>
               <span>•</span>
+              <span id="face-mode-badge" class="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/40 font-semibold">
+                Mod: NFC + Wajah
+              </span>
               <span id="sync-status-badge" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 font-semibold">
                 Menyambung...
               </span>
@@ -117,7 +123,7 @@
     <!-- KANDUNGAN UTAMA -->
     <main class="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1">
 
-      <!-- LAJUR KIRI: COUNTDOWN, KPI & GOOGLE SLIDES -->
+      <!-- LAJUR KIRI: COUNTDOWN, KAMERA KEKAL & GOOGLE SLIDES -->
       <div class="lg:col-span-5 flex flex-col gap-3">
 
         <!-- KAD STATUS & COUNTDOWN IMBASAN -->
@@ -139,7 +145,7 @@
             --:--:--
           </div>
           <p id="scan-window-hint" class="text-xs text-slate-300">
-            Sila imbas kad NFC pelajar di pembaca USB atau telefon.
+            Imbas kad NFC pelajar dan hadapkan muka ke kamera untuk pengesahan.
           </p>
 
           <div class="mt-2 pt-2 border-t border-slate-700/70 flex items-center justify-between text-xs">
@@ -151,8 +157,36 @@
           </div>
         </section>
 
+        <!-- RUANGAN KAMERA SENTIASA HIDUP (LIVE PREVIEW DI DASHBOARD) -->
+        <section id="live-cam-card" class="glass-card rounded-2xl p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-xs md:text-sm font-extrabold text-white flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+              Kamera Pengesahan Wajah
+            </h3>
+            <span id="face-live-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/40 font-bold">
+              Menunggu Kad
+            </span>
+          </div>
+          <div class="relative w-full aspect-[4/3] max-h-[210px] rounded-xl overflow-hidden bg-slate-900 border border-slate-700">
+            <video id="face-video-inline" autoplay muted playsinline class="w-full h-full object-cover"></video>
+            <!-- Bingkai panduan posisi muka pelajar -->
+            <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div id="face-guide-oval" class="w-28 h-36 rounded-full border-2 border-dashed border-sky-300/75 shadow-[0_0_0_9999px_rgba(2,6,23,0.28)] transition-colors duration-200"></div>
+            </div>
+            <div id="face-inline-status" class="absolute bottom-2 left-2 right-2 text-center text-[11px] font-bold bg-slate-950/75 text-amber-200 px-2 py-1 rounded-lg">
+              Pastikan muka berada dalam bingkai & sentuh kad NFC
+            </div>
+          </div>
+          <div id="face-cancel-wrap" class="hidden justify-end">
+            <button onclick="cancelFaceVerification()" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold">
+              ✕ Batal Pengesahan
+            </button>
+          </div>
+        </section>
+
         <!-- RUANGAN INFO AKTIVITI & MAKLUMAN (GOOGLE SLIDES 10 SAAT) -->
-        <section class="glass-card rounded-2xl p-3 flex flex-col flex-1 min-h-[280px] overflow-hidden">
+        <section class="glass-card rounded-2xl p-3 flex flex-col flex-1 min-h-[240px] overflow-hidden">
           <div class="flex items-center justify-between mb-2 px-1">
             <h3 class="text-sm md:text-base font-extrabold text-white flex items-center gap-2">
               📢 Info & Makluman Terkini
@@ -161,7 +195,7 @@
               Google Slides • 10s
             </span>
           </div>
-          <div class="relative w-full flex-1 min-h-[220px] rounded-xl overflow-hidden bg-slate-900/80 border border-slate-700/70">
+          <div class="relative w-full flex-1 min-h-[190px] rounded-xl overflow-hidden bg-slate-900/80 border border-slate-700/70">
             <iframe
               id="info-slides-iframe"
               src="https://docs.google.com/presentation/d/12Z_OhvoCzu-1vA4Ee-vC8SZkDSDzy4fQnq0xmBNCC4k/embed?start=true&loop=true&delayms=10000"
@@ -191,7 +225,7 @@
             </span>
           </div>
 
-          <div id="live-feed-container" class="flex flex-col gap-2 overflow-y-auto no-scrollbar flex-1 max-h-[540px]"></div>
+          <div id="live-feed-container" class="flex flex-col gap-2 overflow-y-auto no-scrollbar flex-1 max-h-[640px]"></div>
         </section>
       </div>
     </main>
@@ -268,15 +302,38 @@
 
       <!-- TAB NAVIGASI -->
       <div class="flex border-b border-slate-700 text-[11px] sm:text-xs font-bold overflow-x-auto">
-        <button onclick="switchAdminTab('media')" id="tab-btn-media" class="flex-1 py-2.5 px-2 bg-sky-600/30 text-sky-300 border-b-2 border-sky-400 whitespace-nowrap">Slide, Tema & Azan</button>
+        <button onclick="switchAdminTab('face')" id="tab-btn-face" class="flex-1 py-2.5 px-2 bg-sky-600/30 text-sky-300 border-b-2 border-sky-400 whitespace-nowrap">Wajah (AI)</button>
+        <button onclick="switchAdminTab('media')" id="tab-btn-media" class="flex-1 py-2.5 px-2 text-slate-400 whitespace-nowrap">Slide, Tema & Azan</button>
         <button onclick="switchAdminTab('sheets')" id="tab-btn-sheets" class="flex-1 py-2.5 px-2 text-slate-400 whitespace-nowrap">Google Sheets</button>
         <button onclick="switchAdminTab('times')" id="tab-btn-times" class="flex-1 py-2.5 px-2 text-slate-400 whitespace-nowrap">Waktu Solat</button>
         <button onclick="switchAdminTab('sim')" id="tab-btn-sim" class="flex-1 py-2.5 px-2 text-slate-400 whitespace-nowrap">Simulasi</button>
       </div>
 
       <div class="p-4 overflow-y-auto flex-1 flex flex-col gap-3 text-xs">
+        <!-- TAB WAJAH (AI) -->
+        <div id="admin-tab-face" class="flex flex-col gap-3">
+          <label class="flex items-center gap-2 text-slate-200 cursor-pointer font-semibold">
+            <input id="input-face-enabled" type="checkbox" class="accent-sky-500 w-4 h-4" />
+            Wajibkan Pengesahan Wajah (Kad NFC + Muka sekali)
+          </label>
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">Folder Gambar Rujukan Pelajar (contoh: <code>faces/</code>)</label>
+            <input id="input-face-folder" type="text" placeholder="faces/"
+              class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-white text-xs" />
+            <p class="text-[10px] text-slate-400 mt-1">Namakan setiap gambar mengikut UID kad pelajar (format <code>.jpg</code>, <code>.png</code> atau <code>.jpeg</code>).</p>
+          </div>
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">Ambang Ketepatan (Tolerance: 0.45 ketat – 0.65 longgar)</label>
+            <input id="input-face-threshold" type="number" step="0.01" min="0.3" max="0.8"
+              class="w-32 px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-white text-xs" />
+          </div>
+          <button onclick="saveFaceSettings()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-white self-start">
+            💾 Simpan Tetapan Wajah
+          </button>
+        </div>
+
         <!-- TAB SLIDE, TEMA & AUDIO AZAN -->
-        <div id="admin-tab-media" class="flex flex-col gap-3">
+        <div id="admin-tab-media" class="hidden flex-col gap-3">
           <div>
             <label class="block text-slate-300 font-semibold mb-1">Link Google Slides (Embed)</label>
             <input id="input-slide-url" type="url"
@@ -346,7 +403,7 @@
 
         <!-- TAB SIMULASI -->
         <div id="admin-tab-sim" class="hidden flex-col gap-2">
-          <p class="text-slate-300">Klik nama pelajar di bawah untuk menguji imbasan kad NFC secara manual:</p>
+          <p class="text-slate-300">Klik nama pelajar di bawah untuk menguji aliran imbasan kad + wajah:</p>
           <div id="sim-student-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[300px] overflow-y-auto"></div>
         </div>
       </div>
@@ -361,12 +418,13 @@
     const IS_PEREMPUAN = (urlParams.get('surau') || '').toLowerCase() === 'perempuan';
     const SURAU_NAME = IS_PEREMPUAN ? 'Surau Perempuan' : 'Surau Lelaki';
 
-    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v6' : 'solat_nfc_kiosk_v8';
+    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v8' : 'solat_nfc_kiosk_v10';
     const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxzFVonKi2vYsN5kVRrBDglbTh0qRt0-bS8bn1AYa5taF-3_XArL88qimlNAjRc-Zv9Ig/exec';
     const DEFAULT_SLIDE_URL = 'https://docs.google.com/presentation/d/12Z_OhvoCzu-1vA4Ee-vC8SZkDSDzy4fQnq0xmBNCC4k/embed?start=true&loop=true&delayms=10000';
     const DEFAULT_BG_URL = 'mia.jpg';
     const DEFAULT_LOGO_URL = 'LOGO MIA PNG.png';
     const DEFAULT_AZAN_URL = 'https://www.islamcan.com/audio/adhan/azan1.mp3';
+    const FACE_MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
 
     const DEFAULT_PRAYERS = [
       { id: 'Subuh', label: 'Subuh', time: '06:04' },
@@ -389,6 +447,9 @@
         bgUrl: DEFAULT_BG_URL,
         logoUrl: DEFAULT_LOGO_URL,
         azanUrl: DEFAULT_AZAN_URL,
+        faceEnabled: true,
+        faceFolder: 'faces/',
+        faceThreshold: 0.55,
         prayers: JSON.parse(JSON.stringify(DEFAULT_PRAYERS))
       }
     };
@@ -396,6 +457,14 @@
     let usbBuffer = '';
     let usbLastTime = 0;
     let lastAzanKey = '';
+
+    // Pembolehubah Pengesahan Wajah
+    let faceModelsLoaded = false;
+    let faceStream = null;
+    let faceCheckInterval = null;
+    let pendingStudent = null;
+    let pendingIsSim = false;
+    let pendingPrayerName = '';
 
     function applySurauTheme() {
       const titleEl = document.getElementById('page-title');
@@ -428,6 +497,21 @@
         }
       }
       applyCustomMedia();
+      updateFaceBadge();
+    }
+
+    function updateFaceBadge() {
+      const badge = document.getElementById('face-mode-badge');
+      const camCard = document.getElementById('live-cam-card');
+      if (camCard) camCard.classList.toggle('hidden', !state.settings.faceEnabled);
+      if (!badge) return;
+      if (state.settings.faceEnabled) {
+        badge.textContent = 'Mod: NFC + Wajah';
+        badge.className = 'px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/40 font-semibold';
+      } else {
+        badge.textContent = 'Mod: NFC Sahaja';
+        badge.className = 'px-2 py-0.5 rounded-full bg-slate-700/70 text-slate-300 border border-slate-500/40 font-semibold';
+      }
     }
 
     function applyCustomMedia() {
@@ -449,9 +533,7 @@
         if (slideFrame.src !== sUrl) slideFrame.src = sUrl;
       }
       const azanAudio = document.getElementById('azan-audio');
-      if (azanAudio && state.settings.azanUrl) {
-        azanAudio.src = state.settings.azanUrl;
-      }
+      if (azanAudio && state.settings.azanUrl) azanAudio.src = state.settings.azanUrl;
     }
 
     function loadAll() {
@@ -516,10 +598,7 @@
 
     function formatDuration(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
-      const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
-      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
-      const s = String(totalSec % 60).padStart(2, '0');
-      return `${h}:${m}:${s}`;
+      return `${String(Math.floor(totalSec / 3600)).padStart(2, '0')}:${String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`;
     }
 
     function enableAzanAudio() {
@@ -528,8 +607,7 @@
       if (!audio) return;
       audio.src = state.settings.azanUrl || DEFAULT_AZAN_URL;
       audio.play().then(() => {
-        audio.pause();
-        audio.currentTime = 0;
+        audio.pause(); audio.currentTime = 0;
         if (btn) {
           btn.textContent = '🕌 Azan: AKTIF';
           btn.className = 'px-3 py-1.5 rounded-xl bg-emerald-600 border border-emerald-300 text-xs font-bold text-white';
@@ -550,9 +628,7 @@
         audio.src = state.settings.azanUrl || DEFAULT_AZAN_URL;
         audio.currentTime = 0;
         audio.play().catch(() => {});
-        audio.onended = () => {
-          if (banner) banner.classList.replace('flex', 'hidden');
-        };
+        audio.onended = () => { if (banner) banner.classList.replace('flex', 'hidden'); };
       }
     }
 
@@ -565,29 +641,20 @@
 
     function checkAzanTime(now) {
       const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const sec = now.getSeconds();
       const todayKey = `${getTodayISO()}_${hhmm}`;
-      if (sec <= 2 && lastAzanKey !== todayKey) {
+      if (now.getSeconds() <= 2 && lastAzanKey !== todayKey) {
         const match = (state.settings.prayers || DEFAULT_PRAYERS).find(p => p.time === hhmm);
-        if (match) {
-          lastAzanKey = todayKey;
-          triggerAzan(match.label);
-        }
+        if (match) { lastAzanKey = todayKey; triggerAzan(match.label); }
       }
     }
 
     function tickClockAndCountdown() {
       const now = new Date();
       checkAzanTime(now);
-
       const clockEl = document.getElementById('live-clock');
       const dateEl = document.getElementById('live-date');
       if (clockEl) clockEl.textContent = now.toLocaleTimeString('ms-MY', { hour12: false });
-      if (dateEl) {
-        dateEl.textContent = now.toLocaleDateString('ms-MY', {
-          weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-        });
-      }
+      if (dateEl) dateEl.textContent = now.toLocaleDateString('ms-MY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
       const status = getScanWindowStatus(now);
       const labelEl = document.getElementById('scan-window-label');
@@ -596,26 +663,14 @@
       const hintEl = document.getElementById('scan-window-hint');
 
       if (status.isOpen) {
-        if (labelEl) {
-          labelEl.textContent = 'TEMPOH IMBASAN DIBUKA (TUTUP DALAM)';
-          labelEl.className = 'text-[11px] uppercase tracking-wider font-bold text-emerald-300';
-        }
+        if (labelEl) { labelEl.textContent = 'TEMPOH IMBASAN DIBUKA (TUTUP DALAM)'; labelEl.className = 'text-[11px] uppercase tracking-wider font-bold text-emerald-300'; }
         if (nameEl) nameEl.textContent = status.prayer.label;
-        if (timerEl) {
-          timerEl.textContent = formatDuration(status.closeTime - now);
-          timerEl.className = 'text-3xl md:text-4xl font-mono font-black tracking-widest text-emerald-300 my-1';
-        }
-        if (hintEl) hintEl.textContent = `Sila imbas kad NFC pelajar untuk waktu ${status.prayer.label}.`;
+        if (timerEl) { timerEl.textContent = formatDuration(status.closeTime - now); timerEl.className = 'text-3xl md:text-4xl font-mono font-black tracking-widest text-emerald-300 my-1'; }
+        if (hintEl) hintEl.textContent = state.settings.faceEnabled ? `Imbas kad NFC & hadapkan wajah untuk waktu ${status.prayer.label}.` : `Sila imbas kad NFC pelajar untuk waktu ${status.prayer.label}.`;
       } else {
-        if (labelEl) {
-          labelEl.textContent = 'IMBASAN DITUTUP (BUKA DALAM)';
-          labelEl.className = 'text-[11px] uppercase tracking-wider font-bold text-amber-300';
-        }
+        if (labelEl) { labelEl.textContent = 'IMBASAN DITUTUP (BUKA DALAM)'; labelEl.className = 'text-[11px] uppercase tracking-wider font-bold text-amber-300'; }
         if (nameEl) nameEl.textContent = status.nextPrayer.label;
-        if (timerEl) {
-          timerEl.textContent = formatDuration(status.nextOpen - now);
-          timerEl.className = 'text-3xl md:text-4xl font-mono font-black tracking-widest text-amber-300 my-1';
-        }
+        if (timerEl) { timerEl.textContent = formatDuration(status.nextOpen - now); timerEl.className = 'text-3xl md:text-4xl font-mono font-black tracking-widest text-amber-300 my-1'; }
         if (hintEl) hintEl.textContent = `Dibuka 10 minit sebelum waktu ${status.nextPrayer.label} (${status.nextPrayer.time}).`;
       }
 
@@ -626,50 +681,33 @@
     function renderPrayerBar(activeId) {
       const bar = document.getElementById('prayer-bar');
       if (!bar) return;
-      bar.innerHTML = (state.settings.prayers || DEFAULT_PRAYERS).map(p => {
-        const isActive = p.id === activeId;
-        return `
-          <div class="rounded-xl p-2 text-center border transition ${isActive ? 'prayer-pill-active text-white' : 'bg-slate-800/70 border-slate-700 text-slate-300'}">
-            <div class="text-[10px] md:text-xs font-extrabold uppercase tracking-wide">${p.label}</div>
-            <div class="text-xs md:text-sm font-mono font-bold mt-0.5">${p.time}</div>
-          </div>
-        `;
-      }).join('');
+      bar.innerHTML = (state.settings.prayers || DEFAULT_PRAYERS).map(p => `
+        <div class="rounded-xl p-2 text-center border transition ${p.id === activeId ? 'prayer-pill-active text-white' : 'bg-slate-800/70 border-slate-700 text-slate-300'}">
+          <div class="text-[10px] md:text-xs font-extrabold uppercase tracking-wide">${p.label}</div>
+          <div class="text-xs md:text-sm font-mono font-bold mt-0.5">${p.time}</div>
+        </div>
+      `).join('');
     }
 
     function renderKPI(activePrayerId) {
       const total = state.students.length;
       const today = getTodayISO();
-      const count = activePrayerId
-        ? new Set(state.records.filter(r => r.date === today && r.prayer === activePrayerId).map(r => r.uid)).size
-        : 0;
+      const count = activePrayerId ? new Set(state.records.filter(r => r.date === today && r.prayer === activePrayerId).map(r => r.uid)).size : 0;
       const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-      const countEl = document.getElementById('kpi-prayer-count');
-      const barEl = document.getElementById('kpi-progress-bar');
-      if (countEl) countEl.textContent = `${count} / ${total} (${pct}%)`;
-      if (barEl) barEl.style.width = `${pct}%`;
+      document.getElementById('kpi-prayer-count').textContent = `${count} / ${total} (${pct}%)`;
+      document.getElementById('kpi-progress-bar').style.width = `${pct}%`;
     }
 
     function renderLiveFeed() {
       const container = document.getElementById('live-feed-container');
       const badge = document.getElementById('today-records-badge');
       const today = getTodayISO();
-      const todayRecords = state.records.filter(r => r.date === today);
-      if (badge) badge.textContent = `${todayRecords.length} Rekod`;
-      if (!container) return;
-
+      badge.textContent = `${state.records.filter(r => r.date === today).length} Rekod`;
       const listToShow = state.records.slice(0, 30);
       if (listToShow.length === 0) {
-        container.innerHTML = `
-          <div class="flex flex-col items-center justify-center text-center py-12 text-slate-400">
-            <div class="text-3xl mb-2">🪪</div>
-            <div class="text-sm font-bold text-slate-300">Belum ada imbasan di ${SURAU_NAME}</div>
-            <div class="text-xs mt-1">Imbas kad pelajar di pembaca USB atau guna tab Simulasi</div>
-          </div>
-        `;
+        container.innerHTML = `<div class="flex flex-col items-center justify-center text-center py-12 text-slate-400"><div class="text-3xl mb-2">🪪</div><div class="text-sm font-bold text-slate-300">Belum ada imbasan di ${SURAU_NAME}</div><div class="text-xs mt-1">Imbas kad pelajar di pembaca USB atau guna tab Simulasi</div></div>`;
         return;
       }
-
       container.innerHTML = listToShow.map(r => `
         <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-800/75 border border-emerald-500/30 animate-pop">
           <div class="min-w-0">
@@ -688,8 +726,7 @@
       const grid = document.getElementById('sim-student-grid');
       if (!grid) return;
       grid.innerHTML = state.students.map(s => `
-        <button onclick="processNFCScan('${s.uid}', true)"
-          class="text-left p-2 rounded-lg bg-slate-800 hover:bg-sky-700/50 border border-slate-600 transition">
+        <button onclick="processNFCScan('${s.uid}', true)" class="text-left p-2 rounded-lg bg-slate-800 hover:bg-sky-700/50 border border-slate-600 transition">
           <div class="font-bold text-white truncate">${s.name}</div>
           <div class="text-[10px] text-slate-400">${s.uid} • ${s.class}</div>
         </button>
@@ -706,7 +743,6 @@
 
     function setSyncBadge(online, text) {
       const badge = document.getElementById('sync-status-badge');
-      if (!badge) return;
       badge.textContent = text || (online ? 'Online: Google Sheets' : 'Offline / Lokal');
       badge.className = online
         ? 'px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 font-semibold'
@@ -717,7 +753,6 @@
       const url = (state.settings?.sheetsUrl || DEFAULT_SHEETS_URL || '').trim();
       if (!url) { setSyncBadge(false, 'URL Kosong'); return false; }
       setSyncBadge(false, 'Menyegerak...');
-
       try {
         const res = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { method: 'GET', redirect: 'follow' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -765,21 +800,15 @@
 
         if (data.waktuSolat && typeof data.waktuSolat === 'object') {
           state.settings.prayers = (state.settings.prayers || DEFAULT_PRAYERS).map(p => ({
-            ...p,
-            time: data.waktuSolat[p.id] ? String(data.waktuSolat[p.id]).slice(0, 5) : p.time
+            ...p, time: data.waktuSolat[p.id] ? String(data.waktuSolat[p.id]).slice(0, 5) : p.time
           }));
           if (data.waktuSolat.sumber) state.settings.prayerSource = String(data.waktuSolat.sumber);
         }
 
-        saveAll();
-        renderAll();
-        setSyncBadge(true, 'Online: Google Sheets');
+        saveAll(); renderAll(); setSyncBadge(true, 'Online: Google Sheets');
         if (manual) showScanToast('success', 'Segerak Berjaya', `${state.students.length} pelajar & waktu ${state.settings.prayerSource}.`);
         return true;
-      } catch (err) {
-        setSyncBadge(false, 'Ralat Segerak');
-        return false;
-      }
+      } catch (err) { setSyncBadge(false, 'Ralat Segerak'); return false; }
     }
 
     async function postScanToSheets(record) {
@@ -792,6 +821,185 @@
           body: JSON.stringify({ action: 'scan', tarikh: record.date, masa: record.time, uid: record.uid, nama: record.name, kelas: record.class, waktu: record.prayer, mata: record.points, surau: SURAU_NAME })
         });
       } catch (e) {}
+    }
+
+    function finalizeAttendance(student, prayerName, isSim = false) {
+      const record = {
+        date: getTodayISO(),
+        time: new Date().toLocaleTimeString('ms-MY', { hour12: false }),
+        uid: student.uid,
+        name: student.name,
+        class: student.class,
+        prayer: prayerName,
+        points: 1,
+        surau: SURAU_NAME
+      };
+      state.records.unshift(record);
+      saveAll();
+      renderAll();
+      playBeep('success');
+      showScanToast('success', `${student.name} ✓`, `Disahkan hadir ${prayerName} di ${SURAU_NAME}${isSim ? ' [Simulasi]' : ''}`);
+      postScanToSheets(record);
+    }
+
+    // ============ KAMERA KEKAL & PENGESAHAN WAJAH (1:1) ============
+    async function initInlineCamera() {
+      const videoEl = document.getElementById('face-video-inline');
+      const statusEl = document.getElementById('face-inline-status');
+      if (!videoEl || !state.settings.faceEnabled) return;
+
+      try {
+        if (!faceStream) {
+          faceStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user' },
+            audio: false
+          });
+        }
+        videoEl.srcObject = faceStream;
+        if (statusEl) statusEl.textContent = 'Kamera aktif • Sentuh kad NFC';
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Kamera belum dibenarkan / tiada kamera';
+      }
+    }
+
+    async function ensureFaceModels() {
+      if (faceModelsLoaded) return true;
+      if (typeof faceapi === 'undefined') return false;
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODEL_URL),
+        faceapi.nets.faceLandmark68Net.loadFromUri(FACE_MODEL_URL),
+        faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODEL_URL)
+      ]);
+      faceModelsLoaded = true;
+      return true;
+    }
+
+    function cancelFaceVerification() {
+      clearInterval(faceCheckInterval);
+      faceCheckInterval = null;
+      pendingStudent = null;
+
+      const statusEl = document.getElementById('face-inline-status');
+      const badgeEl = document.getElementById('face-live-badge');
+      const ovalEl = document.getElementById('face-guide-oval');
+      const cancelWrap = document.getElementById('face-cancel-wrap');
+
+      if (statusEl) {
+        statusEl.textContent = 'Pastikan muka berada dalam bingkai & sentuh kad NFC';
+        statusEl.className = 'absolute bottom-2 left-2 right-2 text-center text-[11px] font-bold bg-slate-950/75 text-amber-200 px-2 py-1 rounded-lg';
+      }
+      if (badgeEl) {
+        badgeEl.textContent = 'Menunggu Kad';
+        badgeEl.className = 'text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/40 font-bold';
+      }
+      if (ovalEl) {
+        ovalEl.className = 'w-28 h-36 rounded-full border-2 border-dashed border-sky-300/75 shadow-[0_0_0_9999px_rgba(2,6,23,0.28)] transition-colors duration-200';
+      }
+      if (cancelWrap) cancelWrap.classList.replace('flex', 'hidden');
+    }
+
+    async function startFaceVerification(student, prayerName, isSim) {
+      if (faceCheckInterval) cancelFaceVerification();
+
+      pendingStudent = student;
+      pendingPrayerName = prayerName;
+      pendingIsSim = isSim;
+
+      const statusEl = document.getElementById('face-inline-status');
+      const badgeEl = document.getElementById('face-live-badge');
+      const ovalEl = document.getElementById('face-guide-oval');
+      const cancelWrap = document.getElementById('face-cancel-wrap');
+      const videoEl = document.getElementById('face-video-inline');
+
+      if (cancelWrap) cancelWrap.classList.replace('hidden', 'flex');
+      if (badgeEl) {
+        badgeEl.textContent = 'Mengesahkan...';
+        badgeEl.className = 'text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 font-bold';
+      }
+      if (statusEl) {
+        statusEl.textContent = `Menyemak wajah ${student.name}...`;
+        statusEl.className = 'absolute bottom-2 left-2 right-2 text-center text-[11px] font-bold bg-slate-950/85 text-sky-300 px-2 py-1 rounded-lg';
+      }
+
+      try {
+        await initInlineCamera();
+        const modelsOk = await ensureFaceModels();
+        if (!modelsOk) throw new Error('Model AI gagal dimuatkan.');
+
+        // Cuba cari fail .jpg, .png atau .jpeg mengikut UID kad pelajar
+        const folder = (state.settings.faceFolder || 'faces/').replace(/\/?$/, '/');
+        let refImg = null;
+        let refUrl = '';
+        const exts = ['.jpg', '.png', '.jpeg'];
+
+        for (const ext of exts) {
+          const tryUrl = `${folder}${encodeURIComponent(student.uid)}${ext}`;
+          try {
+            refImg = await faceapi.fetchImage(tryUrl);
+            refUrl = tryUrl;
+            break;
+          } catch (e) {}
+        }
+
+        if (!refImg) throw new Error(`Gambar rujukan (${student.uid}.jpg / .png) tidak ditemui dalam ${folder}`);
+
+        const refDet = await faceapi
+          .detectSingleFace(refImg, new faceapi.TinyFaceDetectorOptions())
+          .withFaceLandmarks()
+          .withFaceDescriptor();
+
+        if (!refDet) throw new Error(`Tiada wajah dikesan dalam gambar ${refUrl}`);
+
+        const threshold = Number(state.settings.faceThreshold || 0.55);
+        let attempts = 0;
+
+        faceCheckInterval = setInterval(async () => {
+          attempts++;
+          if (attempts > 16) {
+            cancelFaceVerification();
+            playBeep('error');
+            showScanToast('error', 'Masa Tamat / Tidak Padan', `Pengesahan wajah gagal untuk ${student.name}.`);
+            return;
+          }
+
+          const liveDet = await faceapi
+            .detectSingleFace(videoEl, new faceapi.TinyFaceDetectorOptions())
+            .withFaceLandmarks()
+            .withFaceDescriptor();
+
+          if (!liveDet) {
+            if (statusEl) statusEl.textContent = 'Mencari wajah dalam bingkai...';
+            return;
+          }
+
+          const distance = faceapi.euclideanDistance(refDet.descriptor, liveDet.descriptor);
+          if (distance <= threshold) {
+            if (ovalEl) {
+              ovalEl.className = 'w-28 h-36 rounded-full border-4 border-emerald-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.28)] transition-colors duration-200';
+            }
+            const matchedStudent = pendingStudent;
+            const matchedPrayer = pendingPrayerName;
+            const matchedSim = pendingIsSim;
+            setTimeout(() => {
+              cancelFaceVerification();
+              finalizeAttendance(matchedStudent, matchedPrayer, matchedSim);
+            }, 350);
+          } else {
+            if (ovalEl) {
+              ovalEl.className = 'w-28 h-36 rounded-full border-4 border-rose-500 shadow-[0_0_0_9999px_rgba(2,6,23,0.28)] transition-colors duration-200';
+            }
+            if (statusEl) {
+              statusEl.textContent = `Wajah belum sepadan (${distance.toFixed(2)}). Cuba lagi...`;
+              statusEl.className = 'absolute bottom-2 left-2 right-2 text-center text-[11px] font-bold bg-rose-950/90 text-rose-200 px-2 py-1 rounded-lg';
+            }
+          }
+        }, 500);
+
+      } catch (err) {
+        cancelFaceVerification();
+        playBeep('error');
+        showScanToast('error', 'Pengesahan Wajah Gagal', err.message || 'Gambar rujukan atau kamera tidak ditemui.');
+      }
     }
 
     function processNFCScan(rawUid, isSim = false) {
@@ -816,13 +1024,12 @@
         showScanToast('warning', 'Sudah Direkod', `${student.name} sudah imbas untuk ${prayerName}.`);
         return;
       }
-      const record = { date: today, time: new Date().toLocaleTimeString('ms-MY', { hour12: false }), uid: student.uid, name: student.name, class: student.class, prayer: prayerName, points: 1, surau: SURAU_NAME };
-      state.records.unshift(record);
-      saveAll();
-      renderAll();
-      playBeep('success');
-      showScanToast('success', `${student.name} ✓`, `Hadir ${prayerName} di ${SURAU_NAME}${isSim ? ' [Simulasi]' : ''}`);
-      postScanToSheets(record);
+
+      if (state.settings.faceEnabled) {
+        startFaceVerification(student, prayerName, isSim);
+      } else {
+        finalizeAttendance(student, prayerName, isSim);
+      }
     }
 
     function setupUSBKeyboardListener() {
@@ -840,10 +1047,7 @@
     }
 
     async function startWebNFC() {
-      if (!('NDEFReader' in window)) {
-        showScanToast('warning', 'Web NFC Tidak Disokong', 'Gunakan Google Chrome pada Android.');
-        return;
-      }
+      if (!('NDEFReader' in window)) { showScanToast('warning', 'Web NFC Tidak Disokong', 'Gunakan Google Chrome pada Android.'); return; }
       try {
         const ndef = new NDEFReader();
         await ndef.scan();
@@ -895,14 +1099,13 @@
     function closePwdModal() { document.getElementById('pwd-modal').classList.replace('flex', 'hidden'); }
     function verifyAdminPassword() {
       if (document.getElementById('admin-pwd-input').value.trim() === (state.settings.adminPassword || '1234')) {
-        closePwdModal();
-        populateAdminForm();
+        closePwdModal(); populateAdminForm();
         document.getElementById('admin-modal').classList.replace('hidden', 'flex');
       } else document.getElementById('pwd-error').classList.remove('hidden');
     }
     function closeAdminModal() { document.getElementById('admin-modal').classList.replace('flex', 'hidden'); }
     function switchAdminTab(tab) {
-      ['media', 'sheets', 'times', 'sim'].forEach(t => {
+      ['face', 'media', 'sheets', 'times', 'sim'].forEach(t => {
         document.getElementById(`admin-tab-${t}`).classList.toggle('hidden', t !== tab);
         document.getElementById(`admin-tab-${t}`).classList.toggle('flex', t === tab);
         document.getElementById(`tab-btn-${t}`).className = t === tab
@@ -911,6 +1114,9 @@
       });
     }
     function populateAdminForm() {
+      document.getElementById('input-face-enabled').checked = !!state.settings.faceEnabled;
+      document.getElementById('input-face-folder').value = state.settings.faceFolder || 'faces/';
+      document.getElementById('input-face-threshold').value = state.settings.faceThreshold || 0.55;
       document.getElementById('input-slide-url').value = state.settings.slideUrl || DEFAULT_SLIDE_URL;
       document.getElementById('input-bg-url').value = state.settings.bgUrl || DEFAULT_BG_URL;
       document.getElementById('input-logo-url').value = state.settings.logoUrl || DEFAULT_LOGO_URL;
@@ -924,13 +1130,25 @@
         </div>
       `).join('');
     }
+    function saveFaceSettings() {
+      state.settings.faceEnabled = document.getElementById('input-face-enabled').checked;
+      state.settings.faceFolder = document.getElementById('input-face-folder').value.trim() || 'faces/';
+      state.settings.faceThreshold = Number(document.getElementById('input-face-threshold').value) || 0.55;
+      saveAll(); updateFaceBadge();
+      if (state.settings.faceEnabled) {
+        initInlineCamera();
+      } else if (faceStream) {
+        faceStream.getTracks().forEach(t => t.stop());
+        faceStream = null;
+      }
+      showScanToast('success', 'Disimpan', 'Tetapan pengesahan wajah dikemas kini.');
+    }
     function saveMediaSettings() {
       state.settings.slideUrl = document.getElementById('input-slide-url').value.trim() || DEFAULT_SLIDE_URL;
       state.settings.bgUrl = document.getElementById('input-bg-url').value.trim() || DEFAULT_BG_URL;
       state.settings.logoUrl = document.getElementById('input-logo-url').value.trim() || DEFAULT_LOGO_URL;
       state.settings.azanUrl = document.getElementById('input-azan-url').value.trim() || DEFAULT_AZAN_URL;
-      saveAll();
-      applyCustomMedia();
+      saveAll(); applyCustomMedia();
       showScanToast('success', 'Disimpan', 'Slide, tema, logo & audio azan dikemas kini.');
     }
     function saveSheetsSettings() {
@@ -945,17 +1163,15 @@
       }));
       const newPwd = document.getElementById('input-new-pwd').value.trim();
       if (newPwd) state.settings.adminPassword = newPwd;
-      saveAll();
-      renderAll();
+      saveAll(); renderAll();
       showScanToast('success', 'Disimpan', 'Waktu solat & kata laluan dikemas kini.');
     }
 
     function init() {
-      applySurauTheme();
-      loadAll();
+      applySurauTheme(); loadAll();
       document.getElementById('btn-sound').textContent = `🔊 Bunyi: ${state.settings.sound ? 'ON' : 'OFF'}`;
-      renderAll();
-      setupUSBKeyboardListener();
+      renderAll(); setupUSBKeyboardListener();
+      initInlineCamera();
       setInterval(tickClockAndCountdown, 1000);
       if (state.settings.autoSync && state.settings.sheetsUrl) syncFromGoogleSheets(false);
     }
