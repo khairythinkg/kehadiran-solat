@@ -123,7 +123,7 @@
     <!-- KANDUNGAN UTAMA -->
     <main class="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1">
 
-      <!-- LAJUR KIRI: COUNTDOWN, KAMERA KEKAL & GOOGLE SLIDES -->
+      <!-- LAJUR KIRI: COUNTDOWN, KAMERA 1:1 AUTOMATIK & GOOGLE SLIDES -->
       <div class="lg:col-span-5 flex flex-col gap-3">
 
         <!-- KAD STATUS & COUNTDOWN IMBASAN -->
@@ -157,27 +157,30 @@
           </div>
         </section>
 
-        <!-- RUANGAN KAMERA SENTIASA HIDUP (LIVE PREVIEW DI DASHBOARD) -->
+        <!-- RUANGAN KAMERA 1:1 AUTOMATIK (IKUT WAKTU IMBASAN SOLAT) -->
         <section id="live-cam-card" class="glass-card rounded-2xl p-3 flex flex-col gap-2">
           <div class="flex items-center justify-between px-1">
             <h3 class="text-xs md:text-sm font-extrabold text-white flex items-center gap-2">
               <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
               Kamera Pengesahan Wajah
             </h3>
-            <span id="face-live-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/40 font-bold">
-              Menunggu Kad
+            <span id="face-live-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-700/70 text-slate-300 border border-slate-500/40 font-bold">
+              Rehat / Tutup
             </span>
           </div>
-          <div class="relative w-full aspect-[4/3] max-h-[210px] rounded-xl overflow-hidden bg-slate-900 border border-slate-700">
+
+          <!-- Petak 1:1 sama macam daftar-wajah.html -->
+          <div class="relative w-full max-w-[300px] mx-auto aspect-square rounded-2xl overflow-hidden bg-slate-900 border-2 border-slate-700">
             <video id="face-video-inline" autoplay muted playsinline class="w-full h-full object-cover"></video>
-            <!-- Bingkai panduan posisi muka pelajar -->
+            <!-- Bingkai panduan bujur besar (58% x 74%) -->
             <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div id="face-guide-oval" class="w-28 h-36 rounded-full border-2 border-dashed border-sky-300/75 shadow-[0_0_0_9999px_rgba(2,6,23,0.28)] transition-colors duration-200"></div>
+              <div id="face-guide-oval" class="w-[58%] h-[74%] rounded-full border-[3px] border-dashed border-sky-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] transition-colors duration-200"></div>
             </div>
-            <div id="face-inline-status" class="absolute bottom-2 left-2 right-2 text-center text-[11px] font-bold bg-slate-950/75 text-amber-200 px-2 py-1 rounded-lg">
-              Pastikan muka berada dalam bingkai & sentuh kad NFC
+            <div id="face-inline-status" class="absolute bottom-2 left-2 right-2 text-center text-[11px] font-bold bg-slate-950/85 text-slate-400 px-2 py-1 rounded-lg">
+              Kamera ditutup (Di luar waktu imbasan)
             </div>
           </div>
+
           <div id="face-cancel-wrap" class="hidden justify-end">
             <button onclick="cancelFaceVerification()" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold">
               ✕ Batal Pengesahan
@@ -225,7 +228,7 @@
             </span>
           </div>
 
-          <div id="live-feed-container" class="flex flex-col gap-2 overflow-y-auto no-scrollbar flex-1 max-h-[640px]"></div>
+          <div id="live-feed-container" class="flex flex-col gap-2 overflow-y-auto no-scrollbar flex-1 max-h-[680px]"></div>
         </section>
       </div>
     </main>
@@ -418,13 +421,17 @@
     const IS_PEREMPUAN = (urlParams.get('surau') || '').toLowerCase() === 'perempuan';
     const SURAU_NAME = IS_PEREMPUAN ? 'Surau Perempuan' : 'Surau Lelaki';
 
-    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v8' : 'solat_nfc_kiosk_v10';
+    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v9' : 'solat_nfc_kiosk_v11';
     const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxzFVonKi2vYsN5kVRrBDglbTh0qRt0-bS8bn1AYa5taF-3_XArL88qimlNAjRc-Zv9Ig/exec';
     const DEFAULT_SLIDE_URL = 'https://docs.google.com/presentation/d/12Z_OhvoCzu-1vA4Ee-vC8SZkDSDzy4fQnq0xmBNCC4k/embed?start=true&loop=true&delayms=10000';
     const DEFAULT_BG_URL = 'mia.jpg';
     const DEFAULT_LOGO_URL = 'LOGO MIA PNG.png';
     const DEFAULT_AZAN_URL = 'https://www.islamcan.com/audio/adhan/azan1.mp3';
     const FACE_MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+
+    const OVAL_DEFAULT = 'w-[58%] h-[74%] rounded-full border-[3px] border-dashed border-sky-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] transition-colors duration-200';
+    const OVAL_MATCH   = 'w-[58%] h-[74%] rounded-full border-4 border-emerald-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] transition-colors duration-200';
+    const OVAL_MISMATCH = 'w-[58%] h-[74%] rounded-full border-4 border-rose-500 shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] transition-colors duration-200';
 
     const DEFAULT_PRAYERS = [
       { id: 'Subuh', label: 'Subuh', time: '06:04' },
@@ -667,11 +674,19 @@
         if (nameEl) nameEl.textContent = status.prayer.label;
         if (timerEl) { timerEl.textContent = formatDuration(status.closeTime - now); timerEl.className = 'text-3xl md:text-4xl font-mono font-black tracking-widest text-emerald-300 my-1'; }
         if (hintEl) hintEl.textContent = state.settings.faceEnabled ? `Imbas kad NFC & hadapkan wajah untuk waktu ${status.prayer.label}.` : `Sila imbas kad NFC pelajar untuk waktu ${status.prayer.label}.`;
+        // Kamera hidup automatik apabila tempoh imbasan dibuka
+        if (state.settings.faceEnabled && !faceStream) {
+          initInlineCamera();
+        }
       } else {
         if (labelEl) { labelEl.textContent = 'IMBASAN DITUTUP (BUKA DALAM)'; labelEl.className = 'text-[11px] uppercase tracking-wider font-bold text-amber-300'; }
         if (nameEl) nameEl.textContent = status.nextPrayer.label;
         if (timerEl) { timerEl.textContent = formatDuration(status.nextOpen - now); timerEl.className = 'text-3xl md:text-4xl font-mono font-black tracking-widest text-amber-300 my-1'; }
         if (hintEl) hintEl.textContent = `Dibuka 10 minit sebelum waktu ${status.nextPrayer.label} (${status.nextPrayer.time}).`;
+        // Kamera padam automatik di luar waktu imbasan
+        if (faceStream && !faceCheckInterval) {
+          stopInlineCamera();
+        }
       }
 
       renderPrayerBar(status.isOpen ? status.prayer.id : null);
@@ -842,23 +857,51 @@
       postScanToSheets(record);
     }
 
-    // ============ KAMERA KEKAL & PENGESAHAN WAJAH (1:1) ============
+    // ============ KAMERA 1:1 AUTOMATIK & PENGESAHAN WAJAH (1:1) ============
     async function initInlineCamera() {
       const videoEl = document.getElementById('face-video-inline');
       const statusEl = document.getElementById('face-inline-status');
+      const badgeEl = document.getElementById('face-live-badge');
       if (!videoEl || !state.settings.faceEnabled) return;
 
       try {
         if (!faceStream) {
           faceStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'user' },
+            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
             audio: false
           });
         }
         videoEl.srcObject = faceStream;
-        if (statusEl) statusEl.textContent = 'Kamera aktif • Sentuh kad NFC';
+        if (statusEl) {
+          statusEl.textContent = 'Kamera aktif • Sentuh kad NFC';
+          statusEl.className = 'absolute bottom-2 left-2 right-2 text-center text-[11px] font-bold bg-slate-950/75 text-amber-200 px-2 py-1 rounded-lg';
+        }
+        if (badgeEl) {
+          badgeEl.textContent = 'Menunggu Kad';
+          badgeEl.className = 'text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/40 font-bold';
+        }
       } catch (err) {
         if (statusEl) statusEl.textContent = 'Kamera belum dibenarkan / tiada kamera';
+      }
+    }
+
+    function stopInlineCamera() {
+      if (faceStream) {
+        faceStream.getTracks().forEach(t => t.stop());
+        faceStream = null;
+      }
+      const videoEl = document.getElementById('face-video-inline');
+      if (videoEl) videoEl.srcObject = null;
+
+      const statusEl = document.getElementById('face-inline-status');
+      const badgeEl = document.getElementById('face-live-badge');
+      if (statusEl) {
+        statusEl.textContent = 'Kamera ditutup (Di luar waktu imbasan)';
+        statusEl.className = 'absolute bottom-2 left-2 right-2 text-center text-[11px] font-bold bg-slate-950/85 text-slate-400 px-2 py-1 rounded-lg';
+      }
+      if (badgeEl) {
+        badgeEl.textContent = 'Rehat / Tutup';
+        badgeEl.className = 'text-[10px] px-2 py-0.5 rounded-full bg-slate-700/70 text-slate-300 border border-slate-500/40 font-bold';
       }
     }
 
@@ -892,9 +935,7 @@
         badgeEl.textContent = 'Menunggu Kad';
         badgeEl.className = 'text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/40 font-bold';
       }
-      if (ovalEl) {
-        ovalEl.className = 'w-28 h-36 rounded-full border-2 border-dashed border-sky-300/75 shadow-[0_0_0_9999px_rgba(2,6,23,0.28)] transition-colors duration-200';
-      }
+      if (ovalEl) ovalEl.className = OVAL_DEFAULT;
       if (cancelWrap) cancelWrap.classList.replace('flex', 'hidden');
     }
 
@@ -944,7 +985,7 @@
         if (!refImg) throw new Error(`Gambar rujukan (${student.uid}.jpg / .png) tidak ditemui dalam ${folder}`);
 
         const refDet = await faceapi
-          .detectSingleFace(refImg, new faceapi.TinyFaceDetectorOptions())
+          .detectSingleFace(refImg, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.3 }))
           .withFaceLandmarks()
           .withFaceDescriptor();
 
@@ -963,7 +1004,7 @@
           }
 
           const liveDet = await faceapi
-            .detectSingleFace(videoEl, new faceapi.TinyFaceDetectorOptions())
+            .detectSingleFace(videoEl, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.3 }))
             .withFaceLandmarks()
             .withFaceDescriptor();
 
@@ -974,9 +1015,7 @@
 
           const distance = faceapi.euclideanDistance(refDet.descriptor, liveDet.descriptor);
           if (distance <= threshold) {
-            if (ovalEl) {
-              ovalEl.className = 'w-28 h-36 rounded-full border-4 border-emerald-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.28)] transition-colors duration-200';
-            }
+            if (ovalEl) ovalEl.className = OVAL_MATCH;
             const matchedStudent = pendingStudent;
             const matchedPrayer = pendingPrayerName;
             const matchedSim = pendingIsSim;
@@ -985,9 +1024,7 @@
               finalizeAttendance(matchedStudent, matchedPrayer, matchedSim);
             }, 350);
           } else {
-            if (ovalEl) {
-              ovalEl.className = 'w-28 h-36 rounded-full border-4 border-rose-500 shadow-[0_0_0_9999px_rgba(2,6,23,0.28)] transition-colors duration-200';
-            }
+            if (ovalEl) ovalEl.className = OVAL_MISMATCH;
             if (statusEl) {
               statusEl.textContent = `Wajah belum sepadan (${distance.toFixed(2)}). Cuba lagi...`;
               statusEl.className = 'absolute bottom-2 left-2 right-2 text-center text-[11px] font-bold bg-rose-950/90 text-rose-200 px-2 py-1 rounded-lg';
@@ -1135,12 +1172,8 @@
       state.settings.faceFolder = document.getElementById('input-face-folder').value.trim() || 'faces/';
       state.settings.faceThreshold = Number(document.getElementById('input-face-threshold').value) || 0.55;
       saveAll(); updateFaceBadge();
-      if (state.settings.faceEnabled) {
-        initInlineCamera();
-      } else if (faceStream) {
-        faceStream.getTracks().forEach(t => t.stop());
-        faceStream = null;
-      }
+      if (!state.settings.faceEnabled) stopInlineCamera();
+      tickClockAndCountdown();
       showScanToast('success', 'Disimpan', 'Tetapan pengesahan wajah dikemas kini.');
     }
     function saveMediaSettings() {
@@ -1171,7 +1204,6 @@
       applySurauTheme(); loadAll();
       document.getElementById('btn-sound').textContent = `🔊 Bunyi: ${state.settings.sound ? 'ON' : 'OFF'}`;
       renderAll(); setupUSBKeyboardListener();
-      initInlineCamera();
       setInterval(tickClockAndCountdown, 1000);
       if (state.settings.autoSync && state.settings.sheetsUrl) syncFromGoogleSheets(false);
     }
