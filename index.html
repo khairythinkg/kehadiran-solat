@@ -169,10 +169,8 @@
             </span>
           </div>
 
-          <!-- Petak 1:1 sama macam daftar-wajah.html -->
-          <div class="relative w-full max-w-[300px] mx-auto aspect-square rounded-2xl overflow-hidden bg-slate-900 border-2 border-slate-700">
+          <div class="relative w-full max-w-[290px] mx-auto aspect-square rounded-2xl overflow-hidden bg-slate-900 border-2 border-slate-700">
             <video id="face-video-inline" autoplay muted playsinline class="w-full h-full object-cover"></video>
-            <!-- Bingkai panduan bujur besar (58% x 74%) -->
             <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
               <div id="face-guide-oval" class="w-[58%] h-[74%] rounded-full border-[3px] border-dashed border-sky-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] transition-colors duration-200"></div>
             </div>
@@ -212,9 +210,10 @@
         </section>
       </div>
 
-      <!-- LAJUR KANAN: LAST PRESENCE / IMBASAN TERKINI -->
+      <!-- LAJUR KANAN: LAST PRESENCE + BELUM HADIR (MISSING) -->
       <div class="lg:col-span-7 flex flex-col gap-3">
-        <section class="glass-card rounded-2xl p-4 flex flex-col flex-1 min-h-[320px]">
+        <!-- LAST PRESENCE -->
+        <section class="glass-card rounded-2xl p-4 flex flex-col max-h-[360px]">
           <div class="flex items-center justify-between mb-3">
             <div>
               <h3 class="text-sm md:text-base font-extrabold text-white flex items-center gap-2">
@@ -228,7 +227,25 @@
             </span>
           </div>
 
-          <div id="live-feed-container" class="flex flex-col gap-2 overflow-y-auto no-scrollbar flex-1 max-h-[680px]"></div>
+          <div id="live-feed-container" class="flex flex-col gap-2 overflow-y-auto no-scrollbar flex-1"></div>
+        </section>
+
+        <!-- SENARAI PELAJAR BELUM HADIR (MISSING) -->
+        <section class="glass-card rounded-2xl p-4 flex flex-col flex-1 min-h-[260px] max-h-[420px]">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-sm md:text-base font-extrabold text-white flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+                Belum Hadir / Missing
+              </h3>
+              <p id="missing-subtitle" class="text-[11px] text-slate-300">Senarai pelajar yang belum imbas waktu semasa</p>
+            </div>
+            <span id="missing-count-badge" class="text-xs px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 font-bold">
+              0 Pelajar
+            </span>
+          </div>
+
+          <div id="missing-students-container" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 overflow-y-auto no-scrollbar flex-1 content-start"></div>
         </section>
       </div>
     </main>
@@ -303,7 +320,6 @@
         <button onclick="closeAdminModal()" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
       </div>
 
-      <!-- TAB NAVIGASI -->
       <div class="flex border-b border-slate-700 text-[11px] sm:text-xs font-bold overflow-x-auto">
         <button onclick="switchAdminTab('face')" id="tab-btn-face" class="flex-1 py-2.5 px-2 bg-sky-600/30 text-sky-300 border-b-2 border-sky-400 whitespace-nowrap">Wajah (AI)</button>
         <button onclick="switchAdminTab('media')" id="tab-btn-media" class="flex-1 py-2.5 px-2 text-slate-400 whitespace-nowrap">Slide, Tema & Azan</button>
@@ -313,12 +329,14 @@
       </div>
 
       <div class="p-4 overflow-y-auto flex-1 flex flex-col gap-3 text-xs">
-        <!-- TAB WAJAH (AI) -->
         <div id="admin-tab-face" class="flex flex-col gap-3">
           <label class="flex items-center gap-2 text-slate-200 cursor-pointer font-semibold">
             <input id="input-face-enabled" type="checkbox" class="accent-sky-500 w-4 h-4" />
             Wajibkan Pengesahan Wajah (Kad NFC + Muka sekali)
           </label>
+          <p class="text-[11px] text-amber-200 bg-amber-900/30 border border-amber-500/40 rounded-lg p-2">
+            ℹ️ Untuk pelajar berpurdah di Surau Perempuan, tulis <strong>PURDAH</strong> di lajur <strong>Status</strong> (atau lajur F) dalam Google Sheets tab <code>Pelajar</code> supaya sistem automatik melangkau semakan wajah.
+          </p>
           <div>
             <label class="block text-slate-300 font-semibold mb-1">Folder Gambar Rujukan Pelajar (contoh: <code>faces/</code>)</label>
             <input id="input-face-folder" type="text" placeholder="faces/"
@@ -335,7 +353,6 @@
           </button>
         </div>
 
-        <!-- TAB SLIDE, TEMA & AUDIO AZAN -->
         <div id="admin-tab-media" class="hidden flex-col gap-3">
           <div>
             <label class="block text-slate-300 font-semibold mb-1">Link Google Slides (Embed)</label>
@@ -367,7 +384,6 @@
           </div>
         </div>
 
-        <!-- TAB GOOGLE SHEETS -->
         <div id="admin-tab-sheets" class="hidden flex-col gap-3">
           <div>
             <label class="block text-slate-300 font-semibold mb-1">URL Google Apps Script (/exec)</label>
@@ -388,7 +404,6 @@
           </div>
         </div>
 
-        <!-- TAB WAKTU SOLAT & KATA LALUAN -->
         <div id="admin-tab-times" class="hidden flex-col gap-3">
           <div class="p-2.5 rounded-xl bg-sky-900/40 border border-sky-500/40 text-[11px] text-sky-200">
             ℹ️ Waktu solat diselaraskan secara automatik dari <strong>Zon Banting (SGR03)</strong> melalui Google Apps Script.
@@ -404,7 +419,6 @@
           </button>
         </div>
 
-        <!-- TAB SIMULASI -->
         <div id="admin-tab-sim" class="hidden flex-col gap-2">
           <p class="text-slate-300">Klik nama pelajar di bawah untuk menguji aliran imbasan kad + wajah:</p>
           <div id="sim-student-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[300px] overflow-y-auto"></div>
@@ -421,7 +435,7 @@
     const IS_PEREMPUAN = (urlParams.get('surau') || '').toLowerCase() === 'perempuan';
     const SURAU_NAME = IS_PEREMPUAN ? 'Surau Perempuan' : 'Surau Lelaki';
 
-    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v9' : 'solat_nfc_kiosk_v11';
+    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v10' : 'solat_nfc_kiosk_v12';
     const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxzFVonKi2vYsN5kVRrBDglbTh0qRt0-bS8bn1AYa5taF-3_XArL88qimlNAjRc-Zv9Ig/exec';
     const DEFAULT_SLIDE_URL = 'https://docs.google.com/presentation/d/12Z_OhvoCzu-1vA4Ee-vC8SZkDSDzy4fQnq0xmBNCC4k/embed?start=true&loop=true&delayms=10000';
     const DEFAULT_BG_URL = 'mia.jpg';
@@ -465,7 +479,6 @@
     let usbLastTime = 0;
     let lastAzanKey = '';
 
-    // Pembolehubah Pengesahan Wajah
     let faceModelsLoaded = false;
     let faceStream = null;
     let faceCheckInterval = null;
@@ -674,7 +687,6 @@
         if (nameEl) nameEl.textContent = status.prayer.label;
         if (timerEl) { timerEl.textContent = formatDuration(status.closeTime - now); timerEl.className = 'text-3xl md:text-4xl font-mono font-black tracking-widest text-emerald-300 my-1'; }
         if (hintEl) hintEl.textContent = state.settings.faceEnabled ? `Imbas kad NFC & hadapkan wajah untuk waktu ${status.prayer.label}.` : `Sila imbas kad NFC pelajar untuk waktu ${status.prayer.label}.`;
-        // Kamera hidup automatik apabila tempoh imbasan dibuka
         if (state.settings.faceEnabled && !faceStream) {
           initInlineCamera();
         }
@@ -683,7 +695,6 @@
         if (nameEl) nameEl.textContent = status.nextPrayer.label;
         if (timerEl) { timerEl.textContent = formatDuration(status.nextOpen - now); timerEl.className = 'text-3xl md:text-4xl font-mono font-black tracking-widest text-amber-300 my-1'; }
         if (hintEl) hintEl.textContent = `Dibuka 10 minit sebelum waktu ${status.nextPrayer.label} (${status.nextPrayer.time}).`;
-        // Kamera padam automatik di luar waktu imbasan
         if (faceStream && !faceCheckInterval) {
           stopInlineCamera();
         }
@@ -691,6 +702,7 @@
 
       renderPrayerBar(status.isOpen ? status.prayer.id : null);
       renderKPI(status.isOpen ? status.prayer.id : null);
+      renderMissingStudents();
     }
 
     function renderPrayerBar(activeId) {
@@ -720,11 +732,11 @@
       badge.textContent = `${state.records.filter(r => r.date === today).length} Rekod`;
       const listToShow = state.records.slice(0, 30);
       if (listToShow.length === 0) {
-        container.innerHTML = `<div class="flex flex-col items-center justify-center text-center py-12 text-slate-400"><div class="text-3xl mb-2">🪪</div><div class="text-sm font-bold text-slate-300">Belum ada imbasan di ${SURAU_NAME}</div><div class="text-xs mt-1">Imbas kad pelajar di pembaca USB atau guna tab Simulasi</div></div>`;
+        container.innerHTML = `<div class="flex flex-col items-center justify-center text-center py-8 text-slate-400"><div class="text-3xl mb-2">🪪</div><div class="text-sm font-bold text-slate-300">Belum ada imbasan di ${SURAU_NAME}</div><div class="text-xs mt-1">Imbas kad pelajar di pembaca USB atau guna tab Simulasi</div></div>`;
         return;
       }
       container.innerHTML = listToShow.map(r => `
-        <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-800/75 border border-emerald-500/30 animate-pop">
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-800/75 border border-emerald-500/30 animate-pop">
           <div class="min-w-0">
             <div class="text-xs md:text-sm font-extrabold text-white truncate">${r.name}</div>
             <div class="text-[11px] text-sky-300">${r.class || '-'} • <span class="text-emerald-300 font-bold">${r.prayer}</span></div>
@@ -737,13 +749,62 @@
       `).join('');
     }
 
+    function renderMissingStudents() {
+      const container = document.getElementById('missing-students-container');
+      const badge = document.getElementById('missing-count-badge');
+      const sub = document.getElementById('missing-subtitle');
+      if (!container || !badge) return;
+
+      const status = getScanWindowStatus(new Date());
+      const targetPrayer = status.isOpen ? status.prayer.id : status.nextPrayer.id;
+      const today = getTodayISO();
+
+      const presentUids = new Set(
+        state.records
+          .filter(r => r.date === today && r.prayer === targetPrayer)
+          .map(r => String(r.uid).trim())
+      );
+
+      const missing = state.students.filter(s => !presentUids.has(String(s.uid).trim()));
+
+      if (sub) {
+        sub.textContent = status.isOpen
+          ? `Belum imbas untuk waktu ${targetPrayer} (${SURAU_NAME})`
+          : `Imbasan ditutup • Rujukan waktu ${targetPrayer}`;
+      }
+      badge.textContent = `${missing.length} Pelajar`;
+
+      if (state.students.length === 0) {
+        container.innerHTML = `<div class="col-span-full text-center text-xs text-slate-400 py-4">Tiada senarai pelajar dimuatkan.</div>`;
+        return;
+      }
+
+      if (missing.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full flex items-center justify-center gap-2 py-4 rounded-xl bg-emerald-900/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
+            ✅ Semua pelajar telah hadir untuk waktu ${targetPrayer}!
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = missing.map(s => `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-rose-950/40 border border-rose-500/30">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-rose-100 truncate">${s.name}</div>
+            <div class="text-[10px] text-rose-300/80">${s.class || '-'}${s.purdah ? ' • Purdah' : ''}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
     function renderSimGrid() {
       const grid = document.getElementById('sim-student-grid');
       if (!grid) return;
       grid.innerHTML = state.students.map(s => `
         <button onclick="processNFCScan('${s.uid}', true)" class="text-left p-2 rounded-lg bg-slate-800 hover:bg-sky-700/50 border border-slate-600 transition">
           <div class="font-bold text-white truncate">${s.name}</div>
-          <div class="text-[10px] text-slate-400">${s.uid} • ${s.class}</div>
+          <div class="text-[10px] text-slate-400">${s.uid} • ${s.class}${s.purdah ? ' • PURDAH' : ''}</div>
         </button>
       `).join('');
     }
@@ -752,6 +813,7 @@
       const srcBadge = document.getElementById('prayer-source-badge');
       if (srcBadge) srcBadge.textContent = `Zon ${state.settings.prayerSource || 'Banting (SGR03)'}`;
       renderLiveFeed();
+      renderMissingStudents();
       renderSimGrid();
       tickClockAndCountdown();
     }
@@ -775,13 +837,18 @@
 
         const rawPelajar = Array.isArray(data.pelajar) ? data.pelajar : [];
         if (rawPelajar.length > 0) {
-          state.students = rawPelajar.map(p => ({
-            uid: String(p.uid ?? p.UID ?? '').trim(),
-            name: String(p.nama ?? p.name ?? p.Nama ?? '').trim(),
-            class: String(p.kelas ?? p.class ?? p.Kelas ?? '').trim(),
-            status: String(p.status ?? p.Status ?? 'Aktif').trim(),
-            jantina: String(p.jantina ?? p.Jantina ?? '').trim().toUpperCase()
-          })).filter(p => {
+          state.students = rawPelajar.map(p => {
+            const st = String(p.status ?? p.Status ?? 'Aktif').trim();
+            const catatan = String(p.catatan ?? p.Catatan ?? p.purdah ?? '').trim().toUpperCase();
+            return {
+              uid: String(p.uid ?? p.UID ?? '').trim(),
+              name: String(p.nama ?? p.name ?? p.Nama ?? '').trim(),
+              class: String(p.kelas ?? p.class ?? p.Kelas ?? '').trim(),
+              status: st,
+              jantina: String(p.jantina ?? p.Jantina ?? '').trim().toUpperCase(),
+              purdah: st.toUpperCase().includes('PURDAH') || catatan.includes('PURDAH')
+            };
+          }).filter(p => {
             if (!p.uid || !p.name) return false;
             if (p.jantina === 'P') return IS_PEREMPUAN;
             if (p.jantina === 'L') return !IS_PEREMPUAN;
@@ -857,7 +924,6 @@
       postScanToSheets(record);
     }
 
-    // ============ KAMERA 1:1 AUTOMATIK & PENGESAHAN WAJAH (1:1) ============
     async function initInlineCamera() {
       const videoEl = document.getElementById('face-video-inline');
       const statusEl = document.getElementById('face-inline-status');
@@ -967,7 +1033,6 @@
         const modelsOk = await ensureFaceModels();
         if (!modelsOk) throw new Error('Model AI gagal dimuatkan.');
 
-        // Cuba cari fail .jpg, .png atau .jpeg mengikut UID kad pelajar
         const folder = (state.settings.faceFolder || 'faces/').replace(/\/?$/, '/');
         let refImg = null;
         let refUrl = '';
@@ -1062,7 +1127,8 @@
         return;
       }
 
-      if (state.settings.faceEnabled) {
+      // Langkau semakan wajah jika mod wajah dimatikan ATAU pelajar bertanda PURDAH
+      if (state.settings.faceEnabled && !student.purdah) {
         startFaceVerification(student, prayerName, isSim);
       } else {
         finalizeAttendance(student, prayerName, isSim);
