@@ -210,10 +210,10 @@
         </section>
       </div>
 
-      <!-- LAJUR KANAN: LAST PRESENCE + BELUM HADIR (MISSING) -->
+      <!-- LAJUR KANAN: LAST PRESENCE + BELUM HADIR (AUTO SLIDE 10S / 15 NAMA) -->
       <div class="lg:col-span-7 flex flex-col gap-3">
         <!-- LAST PRESENCE -->
-        <section class="glass-card rounded-2xl p-4 flex flex-col max-h-[360px]">
+        <section class="glass-card rounded-2xl p-4 flex flex-col max-h-[340px]">
           <div class="flex items-center justify-between mb-3">
             <div>
               <h3 class="text-sm md:text-base font-extrabold text-white flex items-center gap-2">
@@ -230,8 +230,8 @@
           <div id="live-feed-container" class="flex flex-col gap-2 overflow-y-auto no-scrollbar flex-1"></div>
         </section>
 
-        <!-- SENARAI PELAJAR BELUM HADIR (MISSING) -->
-        <section class="glass-card rounded-2xl p-4 flex flex-col flex-1 min-h-[260px] max-h-[420px]">
+        <!-- SENARAI PELAJAR BELUM HADIR (MISSING) - AUTO SLIDE 10 SAAT / 15 NAMA -->
+        <section class="glass-card rounded-2xl p-4 flex flex-col flex-1 min-h-[280px]">
           <div class="flex items-center justify-between mb-2">
             <div>
               <h3 class="text-sm md:text-base font-extrabold text-white flex items-center gap-2">
@@ -240,12 +240,17 @@
               </h3>
               <p id="missing-subtitle" class="text-[11px] text-slate-300">Senarai pelajar yang belum imbas waktu semasa</p>
             </div>
-            <span id="missing-count-badge" class="text-xs px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 font-bold">
-              0 Pelajar
-            </span>
+            <div class="flex items-center gap-1.5">
+              <span id="missing-page-badge" class="text-[10px] px-2 py-1 rounded-full bg-slate-800 border border-slate-600 text-sky-300 font-bold">
+                Slide 1 / 1
+              </span>
+              <span id="missing-count-badge" class="text-xs px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 font-bold">
+                0 Pelajar
+              </span>
+            </div>
           </div>
 
-          <div id="missing-students-container" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 overflow-y-auto no-scrollbar flex-1 content-start"></div>
+          <div id="missing-students-container" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 flex-1 content-start transition-opacity duration-300"></div>
         </section>
       </div>
     </main>
@@ -332,7 +337,7 @@
         <div id="admin-tab-face" class="flex flex-col gap-3">
           <label class="flex items-center gap-2 text-slate-200 cursor-pointer font-semibold">
             <input id="input-face-enabled" type="checkbox" class="accent-sky-500 w-4 h-4" />
-            Wajibkan Pengesahan Wajah (Kad NFC + Muka sekali)
+            Wajibkan Pengesahan Wajah (ON: Kad NFC + Muka • OFF: Kad NFC Sahaja)
           </label>
           <p class="text-[11px] text-amber-200 bg-amber-900/30 border border-amber-500/40 rounded-lg p-2">
             ℹ️ Untuk pelajar berpurdah di Surau Perempuan, tulis <strong>PURDAH</strong> di lajur <strong>Status</strong> (atau lajur F) dalam Google Sheets tab <code>Pelajar</code> supaya sistem automatik melangkau semakan wajah.
@@ -435,7 +440,7 @@
     const IS_PEREMPUAN = (urlParams.get('surau') || '').toLowerCase() === 'perempuan';
     const SURAU_NAME = IS_PEREMPUAN ? 'Surau Perempuan' : 'Surau Lelaki';
 
-    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v10' : 'solat_nfc_kiosk_v12';
+    const STORAGE_KEY = IS_PEREMPUAN ? 'solat_nfc_perempuan_v11' : 'solat_nfc_kiosk_v13';
     const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxzFVonKi2vYsN5kVRrBDglbTh0qRt0-bS8bn1AYa5taF-3_XArL88qimlNAjRc-Zv9Ig/exec';
     const DEFAULT_SLIDE_URL = 'https://docs.google.com/presentation/d/12Z_OhvoCzu-1vA4Ee-vC8SZkDSDzy4fQnq0xmBNCC4k/embed?start=true&loop=true&delayms=10000';
     const DEFAULT_BG_URL = 'mia.jpg';
@@ -443,8 +448,8 @@
     const DEFAULT_AZAN_URL = 'https://www.islamcan.com/audio/adhan/azan1.mp3';
     const FACE_MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
 
-    const OVAL_DEFAULT = 'w-[58%] h-[74%] rounded-full border-[3px] border-dashed border-sky-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] transition-colors duration-200';
-    const OVAL_MATCH   = 'w-[58%] h-[74%] rounded-full border-4 border-emerald-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] transition-colors duration-200';
+    const OVAL_DEFAULT  = 'w-[58%] h-[74%] rounded-full border-[3px] border-dashed border-sky-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] transition-colors duration-200';
+    const OVAL_MATCH    = 'w-[58%] h-[74%] rounded-full border-4 border-emerald-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] transition-colors duration-200';
     const OVAL_MISMATCH = 'w-[58%] h-[74%] rounded-full border-4 border-rose-500 shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] transition-colors duration-200';
 
     const DEFAULT_PRAYERS = [
@@ -479,12 +484,20 @@
     let usbLastTime = 0;
     let lastAzanKey = '';
 
+    // Pembolehubah Pengesahan Wajah
     let faceModelsLoaded = false;
     let faceStream = null;
     let faceCheckInterval = null;
+    let isFaceBusy = false;
+    let faceAttemptCancelled = false;
     let pendingStudent = null;
     let pendingIsSim = false;
     let pendingPrayerName = '';
+
+    // Pembolehubah Auto-Slide Pelajar Tidak Hadir (10s / 15 nama)
+    let missingPage = 0;
+    const MISSING_PER_SLIDE = 15;
+    let missingSlideTimer = null;
 
     function applySurauTheme() {
       const titleEl = document.getElementById('page-title');
@@ -749,12 +762,29 @@
       `).join('');
     }
 
-    function renderMissingStudents() {
-      const container = document.getElementById('missing-students-container');
-      const badge = document.getElementById('missing-count-badge');
-      const sub = document.getElementById('missing-subtitle');
-      if (!container || !badge) return;
+    // ============ AUTO-SLIDE PELAJAR BELUM HADIR (10 SAAT / 15 NAMA) ============
+    function startMissingAutoSlide() {
+      if (missingSlideTimer) clearInterval(missingSlideTimer);
+      missingSlideTimer = setInterval(() => {
+        const totalMissing = getMissingStudentsList().missing.length;
+        const totalPages = Math.max(1, Math.ceil(totalMissing / MISSING_PER_SLIDE));
+        if (totalPages > 1) {
+          missingPage = (missingPage + 1) % totalPages;
+          const container = document.getElementById('missing-students-container');
+          if (container) {
+            container.style.opacity = '0';
+            setTimeout(() => {
+              renderMissingStudents();
+              container.style.opacity = '1';
+            }, 250);
+          } else {
+            renderMissingStudents();
+          }
+        }
+      }, 10000);
+    }
 
+    function getMissingStudentsList() {
       const status = getScanWindowStatus(new Date());
       const targetPrayer = status.isOpen ? status.prayer.id : status.nextPrayer.id;
       const today = getTodayISO();
@@ -766,33 +796,57 @@
       );
 
       const missing = state.students.filter(s => !presentUids.has(String(s.uid).trim()));
+      return { status, targetPrayer, missing };
+    }
+
+    function renderMissingStudents() {
+      const container = document.getElementById('missing-students-container');
+      const badge = document.getElementById('missing-count-badge');
+      const pageBadge = document.getElementById('missing-page-badge');
+      const sub = document.getElementById('missing-subtitle');
+      if (!container || !badge) return;
+
+      const { status, targetPrayer, missing } = getMissingStudentsList();
 
       if (sub) {
         sub.textContent = status.isOpen
-          ? `Belum imbas untuk waktu ${targetPrayer} (${SURAU_NAME})`
-          : `Imbasan ditutup • Rujukan waktu ${targetPrayer}`;
+          ? `Belum imbas untuk waktu ${targetPrayer} (${SURAU_NAME}) • 15 nama / slide`
+          : `Imbasan ditutup • Rujukan waktu ${targetPrayer} • 15 nama / slide`;
       }
       badge.textContent = `${missing.length} Pelajar`;
 
       if (state.students.length === 0) {
+        if (pageBadge) pageBadge.textContent = 'Slide 0 / 0';
         container.innerHTML = `<div class="col-span-full text-center text-xs text-slate-400 py-4">Tiada senarai pelajar dimuatkan.</div>`;
         return;
       }
 
       if (missing.length === 0) {
+        if (pageBadge) pageBadge.textContent = 'Selesai';
         container.innerHTML = `
-          <div class="col-span-full flex items-center justify-center gap-2 py-4 rounded-xl bg-emerald-900/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
+          <div class="col-span-full flex items-center justify-center gap-2 py-6 rounded-xl bg-emerald-900/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
             ✅ Semua pelajar telah hadir untuk waktu ${targetPrayer}!
           </div>
         `;
         return;
       }
 
-      container.innerHTML = missing.map(s => `
-        <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-rose-950/40 border border-rose-500/30">
+      const totalPages = Math.max(1, Math.ceil(missing.length / MISSING_PER_SLIDE));
+      if (missingPage >= totalPages) missingPage = 0;
+
+      const start = missingPage * MISSING_PER_SLIDE;
+      const slice = missing.slice(start, start + MISSING_PER_SLIDE);
+
+      if (pageBadge) {
+        pageBadge.textContent = `Slide ${missingPage + 1} / ${totalPages}`;
+      }
+
+      container.innerHTML = slice.map((s, idx) => `
+        <div class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-rose-950/40 border border-rose-500/30 animate-pop">
+          <span class="text-[10px] font-mono text-rose-400/80 w-4 shrink-0">${start + idx + 1}.</span>
           <div class="min-w-0">
             <div class="text-xs font-bold text-rose-100 truncate">${s.name}</div>
-            <div class="text-[10px] text-rose-300/80">${s.class || '-'}${s.purdah ? ' • Purdah' : ''}</div>
+            <div class="text-[10px] text-rose-300/80 truncate">${s.class || '-'}${s.purdah ? ' • Purdah' : ''}</div>
           </div>
         </div>
       `).join('');
@@ -986,6 +1040,7 @@
     function cancelFaceVerification() {
       clearInterval(faceCheckInterval);
       faceCheckInterval = null;
+      isFaceBusy = false;
       pendingStudent = null;
 
       const statusEl = document.getElementById('face-inline-status');
@@ -1011,6 +1066,8 @@
       pendingStudent = student;
       pendingPrayerName = prayerName;
       pendingIsSim = isSim;
+      isFaceBusy = false;
+      faceAttemptCancelled = false;
 
       const statusEl = document.getElementById('face-inline-status');
       const badgeEl = document.getElementById('face-live-badge');
@@ -1060,44 +1117,56 @@
         let attempts = 0;
 
         faceCheckInterval = setInterval(async () => {
+          if (faceAttemptCancelled || !pendingStudent || isFaceBusy) return;
+
           attempts++;
-          if (attempts > 16) {
+          if (attempts > 12) {
+            faceAttemptCancelled = true;
             cancelFaceVerification();
             playBeep('error');
             showScanToast('error', 'Masa Tamat / Tidak Padan', `Pengesahan wajah gagal untuk ${student.name}.`);
             return;
           }
 
-          const liveDet = await faceapi
-            .detectSingleFace(videoEl, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.3 }))
-            .withFaceLandmarks()
-            .withFaceDescriptor();
+          isFaceBusy = true;
+          try {
+            const liveDet = await faceapi
+              .detectSingleFace(videoEl, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.3 }))
+              .withFaceLandmarks()
+              .withFaceDescriptor();
 
-          if (!liveDet) {
-            if (statusEl) statusEl.textContent = 'Mencari wajah dalam bingkai...';
-            return;
-          }
+            if (faceAttemptCancelled || !pendingStudent) return;
 
-          const distance = faceapi.euclideanDistance(refDet.descriptor, liveDet.descriptor);
-          if (distance <= threshold) {
-            if (ovalEl) ovalEl.className = OVAL_MATCH;
-            const matchedStudent = pendingStudent;
-            const matchedPrayer = pendingPrayerName;
-            const matchedSim = pendingIsSim;
-            setTimeout(() => {
-              cancelFaceVerification();
-              finalizeAttendance(matchedStudent, matchedPrayer, matchedSim);
-            }, 350);
-          } else {
-            if (ovalEl) ovalEl.className = OVAL_MISMATCH;
-            if (statusEl) {
-              statusEl.textContent = `Wajah belum sepadan (${distance.toFixed(2)}). Cuba lagi...`;
-              statusEl.className = 'absolute bottom-2 left-2 right-2 text-center text-[11px] font-bold bg-rose-950/90 text-rose-200 px-2 py-1 rounded-lg';
+            if (!liveDet) {
+              if (statusEl) statusEl.textContent = 'Mencari wajah dalam bingkai...';
+              return;
             }
+
+            const distance = faceapi.euclideanDistance(refDet.descriptor, liveDet.descriptor);
+            if (distance <= threshold) {
+              faceAttemptCancelled = true;
+              if (ovalEl) ovalEl.className = OVAL_MATCH;
+              const matchedStudent = pendingStudent;
+              const matchedPrayer = pendingPrayerName;
+              const matchedSim = pendingIsSim;
+              setTimeout(() => {
+                cancelFaceVerification();
+                finalizeAttendance(matchedStudent, matchedPrayer, matchedSim);
+              }, 350);
+            } else {
+              if (ovalEl) ovalEl.className = OVAL_MISMATCH;
+              if (statusEl) {
+                statusEl.textContent = `Wajah belum sepadan (${distance.toFixed(2)}). Cuba lagi...`;
+                statusEl.className = 'absolute bottom-2 left-2 right-2 text-center text-[11px] font-bold bg-rose-950/90 text-rose-200 px-2 py-1 rounded-lg';
+              }
+            }
+          } finally {
+            isFaceBusy = false;
           }
-        }, 500);
+        }, 600);
 
       } catch (err) {
+        faceAttemptCancelled = true;
         cancelFaceVerification();
         playBeep('error');
         showScanToast('error', 'Pengesahan Wajah Gagal', err.message || 'Gambar rujukan atau kamera tidak ditemui.');
@@ -1127,7 +1196,6 @@
         return;
       }
 
-      // Langkau semakan wajah jika mod wajah dimatikan ATAU pelajar bertanda PURDAH
       if (state.settings.faceEnabled && !student.purdah) {
         startFaceVerification(student, prayerName, isSim);
       } else {
@@ -1270,6 +1338,7 @@
       applySurauTheme(); loadAll();
       document.getElementById('btn-sound').textContent = `🔊 Bunyi: ${state.settings.sound ? 'ON' : 'OFF'}`;
       renderAll(); setupUSBKeyboardListener();
+      startMissingAutoSlide();
       setInterval(tickClockAndCountdown, 1000);
       if (state.settings.autoSync && state.settings.sheetsUrl) syncFromGoogleSheets(false);
     }
