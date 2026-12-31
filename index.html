@@ -715,7 +715,6 @@
 
       renderPrayerBar(status.isOpen ? status.prayer.id : null);
       renderKPI(status.isOpen ? status.prayer.id : null);
-      renderMissingStudents();
     }
 
     function renderPrayerBar(activeId) {
@@ -842,7 +841,7 @@
       }
 
       container.innerHTML = slice.map((s, idx) => `
-        <div class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-rose-950/40 border border-rose-500/30 animate-pop">
+        <div class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-rose-950/40 border border-rose-500/30">
           <span class="text-[10px] font-mono text-rose-400/80 w-4 shrink-0">${start + idx + 1}.</span>
           <div class="min-w-0">
             <div class="text-xs font-bold text-rose-100 truncate">${s.name}</div>
